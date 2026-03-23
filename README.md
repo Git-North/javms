@@ -1,3 +1,9 @@
+Fork of [javm](https://github.com/felipebz/javm) that changes Enviroment Variables, as I miss [jvms](https://github.com/ystyle/jvms) Hence the name Javms, The binary will probably still be called javm as this is a very lazy fork.
+
+
+
+<details>
+<summary> Expand for old Readme</summary>
 <p align="center">
 <img src="assets/logo.svg" alt="javm logo">
 </p>
@@ -217,3 +223,5 @@ Global changes (e.g. system alternatives, registry edits) vary by OS and often r
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+</details>
