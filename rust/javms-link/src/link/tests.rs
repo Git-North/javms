@@ -169,9 +169,19 @@ fn remove_deletes_only_the_link() {
 #[test]
 fn rejects_bad_link_paths() {
     let tmp = TempDir::new();
-    for bad in [PathBuf::from("relative"), tmp.0.join("x").join("..")] {
-        assert_eq!(clean_link(&bad).unwrap_err().kind, Kind::Usage);
-    }
+    assert_eq!(
+        clean_link(&PathBuf::from("relative")).unwrap_err().kind,
+        Kind::Usage
+    );
+    // Why Unix only: Windows resolves `..` first, so the path then ends in a name,
+    // and a real folder there is refused later. [Claude, 2026-11-30]
+    #[cfg(unix)]
+    assert_eq!(
+        clean_link(&tmp.0.join("x").join("..")).unwrap_err().kind,
+        Kind::Usage
+    );
+    #[cfg(windows)]
+    assert!(clean_link(&tmp.0.join("x").join("..")).is_ok());
 }
 
 /// Breaks if the Windows swap strategy fails on its success path. [Claude, 2026-11-30]

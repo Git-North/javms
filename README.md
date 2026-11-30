@@ -27,7 +27,7 @@ cp rust/javms-link/target/release/javms-link .
 ./javms --help
 ```
 
-`-o javms` matters: the Go module keeps upstream's path, so a plain `go build` names the binary `javm`. For shell
+`-o javms` matters: the Go module keeps upstream's path, so a plain `go build` names the binary `javm`. On Windows use `-o javms.exe`, and copy `javms-link.exe`. For shell
 setup, run `javms init <shell>` where upstream's text below says `javm init <shell>`.
 
 Merging upstream is described in [FORK.md](FORK.md).
