@@ -13,6 +13,8 @@ permissions: read-all
 jobs:
   analysis:
     name: Scorecard analysis
+    # Fork: runs only upstream. It publishes a public score. [Claude, 2026-11-30]
+    if: github.repository == 'felipebz/javm'
     runs-on: ubuntu-26.04
     permissions:
       security-events: write # upload the SARIF results to code scanning

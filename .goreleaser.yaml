@@ -81,7 +81,8 @@ winget:
     commit_author:
       name: Felipe Zorzo
       email: felipe.b.zorzo@gmail.com
-    skip_upload: auto
+    # Fork: never push to felipebz/winget-pkgs or open a winget PR. [Claude, 2026-11-30]
+    skip_upload: true
     repository:
       owner: felipebz
       name: winget-pkgs
