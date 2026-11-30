@@ -5,7 +5,7 @@ each later switch reaches every console and survives reboots. It is a symlink on
 macOS and Linux and a directory junction on Windows. It never needs admin rights.
 
 It is a separate binary, not a cgo library, because the Go code is cross-compiled
-with `CGO_ENABLED=0`. Nothing in the Go code calls it yet.
+with `CGO_ENABLED=0`. `javms switch` runs it (see the top of the repository's README).
 
 ## Commands
 
@@ -135,9 +135,11 @@ cargo test
 ```
 
 Tests use temporary folders and an in-memory stand-in for the registry. On Windows,
-none of them runs `env set` or `env remove` against the real environment; the
-registry adapter (`src/winenv.rs`) therefore has no automated test. The Windows
-swap strategy is also tested on other systems, using symlinks.
+none of them runs `env set` or `env remove` against the real environment. The
+registry adapter (`src/winenv.rs`) is covered only by
+`.github/scripts/windows_switch_smoke.ps1`, which `javms-ci.yml` runs on its
+disposable Windows runners. The Windows swap strategy is also tested on other
+systems, using symlinks.
 
 To type-check and lint the Windows code from another system without installing a
 target, if the toolchain ships the standard library sources:

@@ -1,5 +1,16 @@
 # Security Policy
 
+> **This is the javms fork.** Report problems in javms to this repository,
+> <https://github.com/Git-North/javms>, never to upstream felipebz/javm: its maintainers do not make or support this
+> fork. Use "Report a vulnerability" under this repository's Security tab. When this was written (2026-11-30), neither
+> private vulnerability reporting nor Issues was enabled here, so the fork had no reporting channel yet.
+>
+> `javms switch` changes which JDK your shells run: it points a link in the javms data folder at a JDK and, on Windows,
+> writes your user `JAVA_HOME` and `Path`. Whoever can write to that data folder, or replace `javms` or the
+> `javms-link` program next to it, can change which programs run as `java`.
+>
+> The text below is upstream's. Where it names upstream's links or addresses, they do not apply to javms.
+
 ## Supported versions
 
 Security fixes are provided for:
