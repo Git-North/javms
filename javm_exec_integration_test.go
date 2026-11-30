@@ -65,7 +65,7 @@ func TestRootExecPassesChildArgumentsOpaque(t *testing.T) {
 
 func TestRootUseAcceptsLocalTransportFlag(t *testing.T) {
 	createRootExecFixture(t)
-	envFile := filepath.Join(t.TempDir(), "javm-env")
+	envFile := filepath.Join(t.TempDir(), "javms-env")
 	var stdout, stderr bytes.Buffer
 	root := newRootCommand(application{
 		out:    &stdout,
@@ -118,7 +118,7 @@ func TestPowerShellIntegrationUsesCanonicalExecSyntax(t *testing.T) {
 	if !ok {
 		t.Fatal("runtime.Caller failed")
 	}
-	binaryName := "javm"
+	binaryName := "javms"
 	if runtime.GOOS == "windows" {
 		binaryName += ".exe"
 	}
@@ -126,32 +126,32 @@ func TestPowerShellIntegrationUsesCanonicalExecSyntax(t *testing.T) {
 	build := osExec.Command(goBinary, "build", "-o", binary, ".")
 	build.Dir = filepath.Dir(testFile)
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build javm: %v\n%s", err, output)
+		t.Fatalf("build javms: %v\n%s", err, output)
 	}
 
 	runner := filepath.Join(t.TempDir(), "pwsh-exec-test.ps1")
 	script := fmt.Sprintf(`
 $ErrorActionPreference = 'Stop'
-$init = & $env:JAVM_BINARY init pwsh
+$init = & $env:JAVMS_BINARY init pwsh
 Invoke-Expression ($init -join [Environment]::NewLine)
 if ($LASTEXITCODE -ne 0) { throw "PowerShell initialization failed with exit code $LASTEXITCODE" }
 
-javm exec %s -Pcustom-profile package
-javm exec --jdk 21 %s -Dfoo=bar test
+javms exec %s -Pcustom-profile package
+javms exec --jdk 21 %s -Dfoo=bar test
 
-javm use 21
-if ($LASTEXITCODE -ne 0) { throw "javm use failed with exit code $LASTEXITCODE" }
-if (-not $env:JAVA_HOME) { throw 'javm use did not set JAVA_HOME' }
-javm deactivate
-if ($LASTEXITCODE -ne 0) { throw "javm deactivate failed with exit code $LASTEXITCODE" }
-if ($env:JAVA_HOME -ne '/parent/java') { throw "javm deactivate restored $env:JAVA_HOME instead of /parent/java" }
+javms use 21
+if ($LASTEXITCODE -ne 0) { throw "javms use failed with exit code $LASTEXITCODE" }
+if (-not $env:JAVA_HOME) { throw 'javms use did not set JAVA_HOME' }
+javms deactivate
+if ($LASTEXITCODE -ne 0) { throw "javms deactivate failed with exit code $LASTEXITCODE" }
+if ($env:JAVA_HOME -ne '/parent/java') { throw "javms deactivate restored $env:JAVA_HOME instead of /parent/java" }
 `, filepath.Base(probe), filepath.Base(probe))
 	if err := os.WriteFile(runner, []byte(script), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	cmd := osExec.Command(pwsh, "-NoProfile", "-NonInteractive", "-File", runner)
-	cmd.Env = append(os.Environ(), "JAVM_BINARY="+binary)
+	cmd.Env = append(os.Environ(), "JAVMS_BINARY="+binary)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("PowerShell integration failed: %v\n%s", err, output)
@@ -220,13 +220,13 @@ func createRootExecFixtureWithHome(t *testing.T) (string, string) {
 	}
 	t.Cleanup(func() { _ = os.Chdir(oldWD) })
 
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("JAVA_HOME", "/parent/java")
-	t.Setenv("JAVM_TEST_EXIT", "")
+	t.Setenv("JAVMS_TEST_EXIT", "")
 	// A shell where javm already ran use would make the first use in these
 	// tests look like a re-activation.
-	for _, key := range []string{"JAVM_ACTIVE_JAVA_HOME", "JAVA_HOME_BEFORE_JAVM"} {
+	for _, key := range []string{"JAVMS_ACTIVE_JAVA_HOME", "JAVA_HOME_BEFORE_JAVMS"} {
 		t.Setenv(key, "")
 		os.Unsetenv(key)
 	}
@@ -239,7 +239,7 @@ func createRootExecFixtureWithHome(t *testing.T) (string, string) {
 func TestRootCurrentReportsStaleMarker(t *testing.T) {
 	createRootExecFixture(t)
 	gone := filepath.Join(t.TempDir(), "uninstalled-jdk")
-	t.Setenv("JAVM_ACTIVE_JAVA_HOME", gone)
+	t.Setenv("JAVMS_ACTIVE_JAVA_HOME", gone)
 
 	var stdout, stderr bytes.Buffer
 	root := newRootCommand(application{
@@ -261,7 +261,7 @@ func TestRootCurrentReportsStaleMarker(t *testing.T) {
 	}
 }
 
-// When use selected a JDK outside JAVM_HOME in the parent shell, exec must
+// When use selected a JDK outside JAVMS_HOME in the parent shell, exec must
 // drop that JDK's bin instead of leaving it behind the selected one.
 func TestRootExecRemovesPreviouslyActiveJDKFromPath(t *testing.T) {
 	probe := createRootExecFixture(t)
@@ -270,7 +270,7 @@ func TestRootExecRemovesPreviouslyActiveJDKFromPath(t *testing.T) {
 	userPath := os.Getenv("PATH")
 	t.Setenv("PATH", discoveredBin+string(os.PathListSeparator)+userPath)
 	t.Setenv("JAVA_HOME", discovered)
-	t.Setenv("JAVM_ACTIVE_JAVA_HOME", discovered)
+	t.Setenv("JAVMS_ACTIVE_JAVA_HOME", discovered)
 
 	var stdout, stderr bytes.Buffer
 	root := newRootCommand(application{
@@ -290,7 +290,7 @@ func TestRootExecRemovesPreviouslyActiveJDKFromPath(t *testing.T) {
 }
 
 // The bash/zsh and fish wrappers read the --fd3 records with `read`, which
-// skips a final line without a newline. That used to drop JAVA_HOME_BEFORE_JAVM,
+// skips a final line without a newline. That used to drop JAVA_HOME_BEFORE_JAVMS,
 // so deactivate kept the selected JDK instead of restoring JAVA_HOME.
 func TestShellIntegrationDeactivateRestoresJavaHome(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -325,11 +325,11 @@ func TestShellIntegrationDeactivateRestoresJavaHome(t *testing.T) {
 	if !ok {
 		t.Fatal("runtime.Caller failed")
 	}
-	binary := filepath.Join(t.TempDir(), "javm")
+	binary := filepath.Join(t.TempDir(), "javms")
 	build := osExec.Command(goBinary, "build", "-o", binary, ".")
 	build.Dir = filepath.Dir(testFile)
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build javm: %v\n%s", err, output)
+		t.Fatalf("build javms: %v\n%s", err, output)
 	}
 
 	for name, shell := range shells {
@@ -339,7 +339,7 @@ func TestShellIntegrationDeactivateRestoresJavaHome(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := osExec.Command(shell, append(scripts[name].args, runner)...)
-			cmd.Env = append(os.Environ(), "PATH="+shellPath, "JAVM_BINARY="+binary, "GRADLE_USER_HOME="+gradleHome)
+			cmd.Env = append(os.Environ(), "PATH="+shellPath, "JAVMS_BINARY="+binary, "GRADLE_USER_HOME="+gradleHome)
 			if output, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%s use/deactivate round trip failed: %v\n%s", name, err, output)
 			}
@@ -347,7 +347,7 @@ func TestShellIntegrationDeactivateRestoresJavaHome(t *testing.T) {
 	}
 }
 
-// createGradleJDK registers a fake JDK outside JAVM_HOME that discovery finds
+// createGradleJDK registers a fake JDK outside JAVMS_HOME that discovery finds
 // as testvendor-gradle@17.
 func createGradleJDK(t *testing.T) string {
 	t.Helper()
@@ -370,72 +370,72 @@ func createGradleJDK(t *testing.T) string {
 }
 
 func posixDeactivateScript(shell string) string {
-	return `eval "$("$JAVM_BINARY" init ` + shell + `)"
+	return `eval "$("$JAVMS_BINARY" init ` + shell + `)"
 ORIG_PATH=$PATH
 export JAVA_HOME=/orig
-unset JAVA_HOME_BEFORE_JAVM
-unset JAVM_ACTIVE_JAVA_HOME
-javm use 21 || exit 1
+unset JAVA_HOME_BEFORE_JAVMS
+unset JAVMS_ACTIVE_JAVA_HOME
+javms use 21 || exit 1
 [ "$JAVA_HOME" != /orig ] || { echo "use did not change JAVA_HOME"; exit 1; }
-[ "$JAVA_HOME_BEFORE_JAVM" = /orig ] || { echo "JAVA_HOME_BEFORE_JAVM=[$JAVA_HOME_BEFORE_JAVM], want [/orig]"; exit 1; }
-javm deactivate || exit 1
+[ "$JAVA_HOME_BEFORE_JAVMS" = /orig ] || { echo "JAVA_HOME_BEFORE_JAVMS=[$JAVA_HOME_BEFORE_JAVMS], want [/orig]"; exit 1; }
+javms deactivate || exit 1
 [ "$JAVA_HOME" = /orig ] || { echo "JAVA_HOME=[$JAVA_HOME] after deactivate, want [/orig]"; exit 1; }
-[ -z "${JAVA_HOME_BEFORE_JAVM+set}" ] || { echo "JAVA_HOME_BEFORE_JAVM is still set"; exit 1; }
+[ -z "${JAVA_HOME_BEFORE_JAVMS+set}" ] || { echo "JAVA_HOME_BEFORE_JAVMS is still set"; exit 1; }
 
-# A discovered JDK lives outside JAVM_HOME; its bin must not stay in PATH.
-javm use testvendor-gradle@17 || exit 1
-javm use testvendor-gradle@17 || exit 1
-[ "$(javm current)" = testvendor-gradle@17 ] || { echo "current=[$(javm current)], want [testvendor-gradle@17]"; exit 1; }
-javm deactivate || exit 1
+# A discovered JDK lives outside JAVMS_HOME; its bin must not stay in PATH.
+javms use testvendor-gradle@17 || exit 1
+javms use testvendor-gradle@17 || exit 1
+[ "$(javms current)" = testvendor-gradle@17 ] || { echo "current=[$(javms current)], want [testvendor-gradle@17]"; exit 1; }
+javms deactivate || exit 1
 # The real PATH may have a system java that discovery knows; hide it.
-PATH=/nonexistent "$JAVM_BINARY" current >/dev/null 2>&1
+PATH=/nonexistent "$JAVMS_BINARY" current >/dev/null 2>&1
 rc=$?
 [ "$rc" -eq 3 ] || { echo "current exited with $rc after deactivate, want 3"; exit 1; }
 [ "$PATH" = "$ORIG_PATH" ] || { echo "PATH=[$PATH] after deactivate, want [$ORIG_PATH]"; exit 1; }
 [ "$JAVA_HOME" = /orig ] || { echo "JAVA_HOME=[$JAVA_HOME] after deactivate, want [/orig]"; exit 1; }
-[ -z "${JAVM_ACTIVE_JAVA_HOME+set}" ] || { echo "JAVM_ACTIVE_JAVA_HOME is still set"; exit 1; }
+[ -z "${JAVMS_ACTIVE_JAVA_HOME+set}" ] || { echo "JAVMS_ACTIVE_JAVA_HOME is still set"; exit 1; }
 
 # Without an original JAVA_HOME, deactivate unsets it instead of leaving it empty.
 unset JAVA_HOME
-javm use 21 || exit 1
-javm use testvendor-gradle@17 || exit 1
-javm deactivate || exit 1
+javms use 21 || exit 1
+javms use testvendor-gradle@17 || exit 1
+javms deactivate || exit 1
 [ -z "${JAVA_HOME+set}" ] || { echo "JAVA_HOME=[$JAVA_HOME] after deactivate, want unset"; exit 1; }
 [ "$PATH" = "$ORIG_PATH" ] || { echo "PATH=[$PATH] after deactivate, want [$ORIG_PATH]"; exit 1; }
 `
 }
 
-const fishDeactivateScript = `$JAVM_BINARY init fish | source
+const fishDeactivateScript = `$JAVMS_BINARY init fish | source
 # The wrapper assigns PATH as one colon-separated element; compare what child
 # processes see.
 set -l orig_path (string join : $PATH)
 set -gx JAVA_HOME /orig
-set -e JAVA_HOME_BEFORE_JAVM
-set -e JAVM_ACTIVE_JAVA_HOME
-javm use 21; or exit 1
+set -e JAVA_HOME_BEFORE_JAVMS
+set -e JAVMS_ACTIVE_JAVA_HOME
+javms use 21; or exit 1
 if test "$JAVA_HOME" = /orig
     echo "use did not change JAVA_HOME"; exit 1
 end
-if test "$JAVA_HOME_BEFORE_JAVM" != /orig
-    echo "JAVA_HOME_BEFORE_JAVM=[$JAVA_HOME_BEFORE_JAVM], want [/orig]"; exit 1
+if test "$JAVA_HOME_BEFORE_JAVMS" != /orig
+    echo "JAVA_HOME_BEFORE_JAVMS=[$JAVA_HOME_BEFORE_JAVMS], want [/orig]"; exit 1
 end
-javm deactivate; or exit 1
+javms deactivate; or exit 1
 if test "$JAVA_HOME" != /orig
     echo "JAVA_HOME=[$JAVA_HOME] after deactivate, want [/orig]"; exit 1
 end
-if set -q JAVA_HOME_BEFORE_JAVM
-    echo "JAVA_HOME_BEFORE_JAVM is still set"; exit 1
+if set -q JAVA_HOME_BEFORE_JAVMS
+    echo "JAVA_HOME_BEFORE_JAVMS is still set"; exit 1
 end
 
-# A discovered JDK lives outside JAVM_HOME; its bin must not stay in PATH.
-javm use testvendor-gradle@17; or exit 1
-javm use testvendor-gradle@17; or exit 1
-if test (javm current) != testvendor-gradle@17
-    echo "current=["(javm current)"], want [testvendor-gradle@17]"; exit 1
+# A discovered JDK lives outside JAVMS_HOME; its bin must not stay in PATH.
+javms use testvendor-gradle@17; or exit 1
+javms use testvendor-gradle@17; or exit 1
+if test (javms current) != testvendor-gradle@17
+    echo "current=["(javms current)"], want [testvendor-gradle@17]"; exit 1
 end
-javm deactivate; or exit 1
+javms deactivate; or exit 1
 # The real PATH may have a system java that discovery knows; hide it.
-PATH=/nonexistent $JAVM_BINARY current >/dev/null 2>&1
+PATH=/nonexistent $JAVMS_BINARY current >/dev/null 2>&1
 set -l rc $status
 if test $rc -ne 3
     echo "current exited with $rc after deactivate, want 3"; exit 1
@@ -446,15 +446,15 @@ end
 if test "$JAVA_HOME" != /orig
     echo "JAVA_HOME=[$JAVA_HOME] after deactivate, want [/orig]"; exit 1
 end
-if set -q JAVM_ACTIVE_JAVA_HOME
-    echo "JAVM_ACTIVE_JAVA_HOME is still set"; exit 1
+if set -q JAVMS_ACTIVE_JAVA_HOME
+    echo "JAVMS_ACTIVE_JAVA_HOME is still set"; exit 1
 end
 
 # Without an original JAVA_HOME, deactivate unsets it instead of leaving it empty.
 set -e JAVA_HOME
-javm use 21; or exit 1
-javm use testvendor-gradle@17; or exit 1
-javm deactivate; or exit 1
+javms use 21; or exit 1
+javms use testvendor-gradle@17; or exit 1
+javms deactivate; or exit 1
 if set -q JAVA_HOME
     echo "JAVA_HOME=[$JAVA_HOME] after deactivate, want unset"; exit 1
 end

@@ -13,9 +13,9 @@ import (
 // without selectors between rows that have them.
 func smokeTestJDKs() []discovery.JDK {
 	return []discovery.JDK{
-		{Identifier: "temurin@21.0.5", Version: "21.0.5", Source: "javm", Path: "/jdks/temurin@21.0.5"},
-		{Identifier: "temurin@21.0.4", Version: "21.0.4", Source: "javm", Path: "/jdks/temurin@21.0.4"},
-		{Identifier: "temurin@17.0.13", Version: "17.0.13", Source: "javm", Path: "/jdks/temurin@17.0.13"},
+		{Identifier: "temurin@21.0.5", Version: "21.0.5", Source: "javms", Path: "/jdks/temurin@21.0.5"},
+		{Identifier: "temurin@21.0.4", Version: "21.0.4", Source: "javms", Path: "/jdks/temurin@21.0.4"},
+		{Identifier: "temurin@17.0.13", Version: "17.0.13", Source: "javms", Path: "/jdks/temurin@17.0.13"},
 		{Identifier: "amazon-com-inc-intellij@21", Version: "21.0.2", Source: "intellij", Path: "/home/.jdks/corretto-21"},
 		{Identifier: "arch-linux-system@21", Version: "21.0.9", Source: "system", Path: "/usr/lib/jvm/java-21"},
 	}
@@ -97,12 +97,12 @@ func TestLsDetailsColumnsAlignWithGroupsAndEmptyCells(t *testing.T) {
 
 func TestLsFullTableLayoutUnchanged(t *testing.T) {
 	jdks := []discovery.JDK{
-		{Identifier: "temurin@21.0.5", Version: "21.0.5", Source: "javm", Path: "/a"},
-		{Identifier: "temurin@17.0.13", Version: "17.0.13", Source: "javm", Path: "/b"},
+		{Identifier: "temurin@21.0.5", Version: "21.0.5", Source: "javms", Path: "/a"},
+		{Identifier: "temurin@17.0.13", Version: "17.0.13", Source: "javms", Path: "/b"},
 	}
 	want := "NAME              SOURCE   SELECTED BY\n" +
-		"temurin@21.0.5    javm     21, temurin@21\n" +
-		"temurin@17.0.13   javm     17, temurin@17\n"
+		"temurin@21.0.5    javms    21, temurin@21\n" +
+		"temurin@17.0.13   javms    17, temurin@17\n"
 	if got := printLs(t, jdks, false); got != want {
 		t.Fatalf("ls =\n%q\nwant\n%q", got, want)
 	}

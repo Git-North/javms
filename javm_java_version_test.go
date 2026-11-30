@@ -13,14 +13,14 @@ import (
 )
 
 // isolatedWorkspace runs the test from an empty directory with its own
-// JAVM_HOME and no activation state inherited from the caller.
+// JAVMS_HOME and no activation state inherited from the caller.
 func isolatedWorkspace(t *testing.T) (workspace, home string) {
 	t.Helper()
 	workspace = t.TempDir()
 	t.Chdir(workspace)
 	home = t.TempDir()
-	t.Setenv("JAVM_HOME", home)
-	for _, key := range []string{"JAVM_ACTIVE_JAVA_HOME", "JAVA_HOME_BEFORE_JAVM", "JAVA_HOME"} {
+	t.Setenv("JAVMS_HOME", home)
+	for _, key := range []string{"JAVMS_ACTIVE_JAVA_HOME", "JAVA_HOME_BEFORE_JAVMS", "JAVA_HOME"} {
 		t.Setenv(key, "")
 		os.Unsetenv(key)
 	}
@@ -204,8 +204,8 @@ func TestSelectorCommandsUseParentJavaVersion(t *testing.T) {
 
 	// Without a real JVM, a missing command shows that exec resolved the
 	// selector from the parent and selected the JDK before looking it up.
-	_, stderr, code = executeRoot(t, "exec", "javm-test-missing-command")
-	if code != exitNotFound || !strings.Contains(stderr, `"javm-test-missing-command" was not found in the environment for temurin@21`) {
+	_, stderr, code = executeRoot(t, "exec", "javms-test-missing-command")
+	if code != exitNotFound || !strings.Contains(stderr, `"javms-test-missing-command" was not found in the environment for temurin@21`) {
 		t.Fatalf("exec: exit code = %d, stderr = %q, want the command lookup to fail for temurin@21", code, stderr)
 	}
 }

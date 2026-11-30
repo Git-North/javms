@@ -5,3 +5,5 @@ dist/
 .idea
 *.out
 node_modules/
+/javms
+/javms.exe

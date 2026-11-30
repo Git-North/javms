@@ -159,7 +159,7 @@ func ValidateJDKContext(ctx context.Context, vfs fs.FS, runner Runner, root, p, 
 		}
 	}
 
-	if source == "javm" {
+	if source == "javms" {
 		result.Identifier = filepath.Base(filepath.FromSlash(p))
 	} else {
 		result.Identifier = generateSystemIdentifier(result.Vendor, result.Version, source)

@@ -69,7 +69,7 @@ func NewInitCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			script = strings.NewReplacer("::JAVM::", executable).Replace(script)
+			script = strings.NewReplacer("::JAVMS::", executable).Replace(script)
 
 			// An invalid default-version still counts as configured: the
 			// script runs `use --default`, which explains the problem instead
@@ -81,16 +81,16 @@ func NewInitCommand() *cobra.Command {
 			}
 			if shell == "cmd" {
 				defaultInit := strings.Join([]string{
-					`if /i "%~1"=="use" goto javm_dispatch`,
-					`if /i "%~1"=="deactivate" goto javm_dispatch`,
-					`if not defined _JAVM_DEFAULT_INITIALIZED goto javm_initialize_default`,
+					`if /i "%~1"=="use" goto javms_dispatch`,
+					`if /i "%~1"=="deactivate" goto javms_dispatch`,
+					`if not defined _JAVMS_DEFAULT_INITIALIZED goto javms_initialize_default`,
 				}, "\n")
-				script = strings.ReplaceAll(script, "::JAVM_DEFAULT_INIT::", defaultInit)
+				script = strings.ReplaceAll(script, "::JAVMS_DEFAULT_INIT::", defaultInit)
 				// cmd.exe can miss goto labels in a batch file with bare LF
 				// line endings, and the embedded script is checked out with LF.
 				script = strings.ReplaceAll(strings.ReplaceAll(script, "\r\n", "\n"), "\n", "\r\n")
 			} else if defaultConfigured {
-				script += "\njavm use --default\n"
+				script += "\njavms use --default\n"
 			}
 
 			if shell == "pwsh" || shell == "powershell" {
@@ -177,11 +177,11 @@ func sortedShells() []string {
 }
 
 // realWritePowerShellInitScript stores the script under a content-hash name in
-// JAVM_HOME, so new shells reuse one file instead of each leaving a temp file.
+// JAVMS_HOME, so new shells reuse one file instead of each leaving a temp file.
 func realWritePowerShellInitScript(script string) (string, error) {
 	dir := filepath.Join(cfg.Dir(), "init")
 	sum := sha256.Sum256([]byte(script))
-	path := filepath.Join(dir, "javm-init-"+hex.EncodeToString(sum[:8])+".ps1")
+	path := filepath.Join(dir, "javms-init-"+hex.EncodeToString(sum[:8])+".ps1")
 	if existing, err := os.ReadFile(path); err == nil && string(existing) == script {
 		return path, nil
 	}
@@ -190,7 +190,7 @@ func realWritePowerShellInitScript(script string) (string, error) {
 	}
 	// Best effort: a script still open in another shell can fail to delete on
 	// Windows and is retried the next time the script changes.
-	if previous, err := filepath.Glob(filepath.Join(dir, "javm-init-*.ps1")); err == nil {
+	if previous, err := filepath.Glob(filepath.Join(dir, "javms-init-*.ps1")); err == nil {
 		for _, old := range previous {
 			if old != path {
 				_ = os.Remove(old)

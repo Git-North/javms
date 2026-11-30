@@ -33,7 +33,7 @@ func TestDiscoveryWarningShowsPathWithSingleBackslashes(t *testing.T) {
 }
 
 func TestCorruptCacheWarningShowsPathWithSingleBackslashes(t *testing.T) {
-	cacheFile := filepath.Join(t.TempDir(), `javm\cache.json`)
+	cacheFile := filepath.Join(t.TempDir(), `javms\cache.json`)
 	if err := os.MkdirAll(filepath.Dir(cacheFile), 0o700); err != nil {
 		t.Fatal(err)
 	}

@@ -12,15 +12,15 @@ import (
 
 func TestJavmSource_Name(t *testing.T) {
 	src := NewJavmSource()
-	if src.Name() != "javm" {
-		t.Errorf("expected name 'javm', got %q", src.Name())
+	if src.Name() != "javms" {
+		t.Errorf("expected name 'javms', got %q", src.Name())
 	}
 }
 
 func TestJavmSource_Discover(t *testing.T) {
 	vfs := fstest.MapFS{}
 
-	setEnvTemp(t, "JAVM_HOME", ".")
+	setEnvTemp(t, "JAVMS_HOME", ".")
 
 	jdkPath := createFakeJDK(t, vfs, "jdk", "openjdk-21")
 
@@ -36,8 +36,8 @@ func TestJavmSource_Discover(t *testing.T) {
 	if jdks[0].Path != jdkPath {
 		t.Errorf("expected path %q, got %q", jdkPath, jdks[0].Path)
 	}
-	if jdks[0].Source != "javm" {
-		t.Errorf("expected source 'javm', got %q", jdks[0].Source)
+	if jdks[0].Source != "javms" {
+		t.Errorf("expected source 'javms', got %q", jdks[0].Source)
 	}
 }
 
@@ -72,7 +72,7 @@ func TestJavmSource_Discover_NoJDKs(t *testing.T) {
 		"jdk/": &fstest.MapFile{},
 	}
 
-	setEnvTemp(t, "JAVM_HOME", "jdk")
+	setEnvTemp(t, "JAVMS_HOME", "jdk")
 
 	src := &JavmSource{vfs: vfs}
 
@@ -88,7 +88,7 @@ func TestJavmSource_Discover_NoJDKs(t *testing.T) {
 func TestJavmSource_Discover_DirectoryDoesNotExist(t *testing.T) {
 	vfs := fstest.MapFS{}
 
-	setEnvTemp(t, "JAVM_HOME", "does-not-exist")
+	setEnvTemp(t, "JAVMS_HOME", "does-not-exist")
 
 	src := &JavmSource{vfs: vfs}
 
@@ -107,7 +107,7 @@ func TestJavmSource_Discover_LinkedJDK(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	target := filepath.Join(home, "external-jdk")
 	javaPath := filepath.FromSlash(ExpectedJavaPath(target, runtime.GOOS))
 	if err := os.MkdirAll(filepath.Dir(javaPath), 0o755); err != nil {
@@ -143,7 +143,7 @@ func TestJavmSource_Discover_LinkedJDK(t *testing.T) {
 	if jdks[0].Path != linkPath {
 		t.Errorf("expected path %q, got %q", linkPath, jdks[0].Path)
 	}
-	if jdks[0].Source != "javm" {
-		t.Errorf("expected source %q, got %q", "javm", jdks[0].Source)
+	if jdks[0].Source != "javms" {
+		t.Errorf("expected source %q, got %q", "javms", jdks[0].Source)
 	}
 }

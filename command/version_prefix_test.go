@@ -41,8 +41,8 @@ func TestRunInstallFollowsEmergencyReleaseOfPlainSelector(t *testing.T) {
 
 func TestFindBestMatchJDKFollowsEmergencyReleaseOfPlainSelector(t *testing.T) {
 	jdks := []discovery.JDK{
-		{Identifier: "temurin@25.0.5", Version: "25.0.5+8", Source: "javm"},
-		{Identifier: "temurin@25.0.5.1", Version: "25.0.5.1+2", Source: "javm"},
+		{Identifier: "temurin@25.0.5", Version: "25.0.5+8", Source: "javms"},
+		{Identifier: "temurin@25.0.5.1", Version: "25.0.5.1+2", Source: "javms"},
 	}
 	for selector, want := range map[string]string{"25.0.5": "temurin@25.0.5.1", "25.0.5.0": "temurin@25.0.5"} {
 		got, err := FindBestMatchJDK(jdks, selector)

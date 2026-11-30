@@ -29,7 +29,7 @@ func NewUseCommand() *cobra.Command {
 				// A broken default must not make every new shell fail; the
 				// shell wrappers apply nothing when no records are written.
 				if errors.Is(err, ErrUsage) {
-					loggerFromContext(cmd.Context()).Warnf("ignoring %s: %v; run 'javm default <version>' to replace it",
+					loggerFromContext(cmd.Context()).Warnf("ignoring %s: %v; run 'javms default <version>' to replace it",
 						sanitizeTerminalText(defaultVersionPath()), usageCause(err))
 					return nil
 				}
@@ -49,7 +49,7 @@ func NewUseCommand() *cobra.Command {
 
 			out, err := UseContext(cmd.Context(), ver)
 			if useDefault && errors.Is(err, ErrNotFound) {
-				loggerFromContext(cmd.Context()).Warnf("default JDK %q is not installed; run 'javm install %s' or 'javm default <version>'",
+				loggerFromContext(cmd.Context()).Warnf("default JDK %q is not installed; run 'javms install %s' or 'javms default <version>'",
 					sanitizeTerminalText(ver), sanitizeTerminalText(ver))
 				return nil
 			}
@@ -58,12 +58,12 @@ func NewUseCommand() *cobra.Command {
 			}
 			return printForShellToEval(out, fd3)
 		},
-		Example: "  javm use 21\n" +
-			"  javm use ~21.0.4 # same as \">=21.0.4 <21.1.0\"",
+		Example: "  javms use 21\n" +
+			"  javms use ~21.0.4 # same as \">=21.0.4 <21.1.0\"",
 	}
 	cmd.Flags().String("fd3", "", "")
 	_ = cmd.Flags().MarkHidden("fd3")
-	cmd.Flags().BoolVar(&useDefault, "default", false, "use the default JDK set with javm default")
+	cmd.Flags().BoolVar(&useDefault, "default", false, "use the default JDK set with javms default")
 	_ = cmd.Flags().MarkHidden("default")
 	return cmd
 }

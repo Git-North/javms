@@ -29,7 +29,7 @@ func assertNamesOnce(t *testing.T, err error, paths ...string) {
 }
 
 func TestCreateSymlinkErrorNamesEachPathOnce(t *testing.T) {
-	const link, target = `C:\Users\me\.javm\jdk\default`, `C:\Users\me\.javm\jdk\temurin@21.0.1`
+	const link, target = `C:\Users\me\.javms\jdk\default`, `C:\Users\me\.javms\jdk\temurin@21.0.1`
 	t.Cleanup(setupRemoveError(nil))
 	original := createSymlink
 	createSymlink = func(oldname, newname string) error {
@@ -54,11 +54,11 @@ func TestCreateSymlinkErrorNamesEachPathOnce(t *testing.T) {
 }
 
 func TestRemoveSymlinkErrorNamesThePathOnce(t *testing.T) {
-	const link = `C:\Users\me\.javm\jdk\default`
+	const link = `C:\Users\me\.javms\jdk\default`
 	cause := syscall.Errno(5)
 	t.Cleanup(setupRemoveError(&fs.PathError{Op: "remove", Path: link, Err: cause}))
 
-	err := replaceSymlink(`C:\Users\me\.javm\jdk\temurin@21.0.1`, link)
+	err := replaceSymlink(`C:\Users\me\.javms\jdk\temurin@21.0.1`, link)
 	assertNamesOnce(t, err, link)
 	if want := "remove existing symlink " + link + ": " + cause.Error(); !strings.Contains(err.Error(), want) {
 		t.Fatalf("message %q, want %q", err, want)
@@ -71,7 +71,7 @@ func TestRemoveSymlinkErrorNamesThePathOnce(t *testing.T) {
 
 func linkSystemJDK(t *testing.T, dir string) error {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	makeFakeJDK(t, dir, runtime.GOOS == "darwin")
 	failAllSymlinks(t)
 	forceGOOS(t, "windows")
@@ -81,7 +81,7 @@ func linkSystemJDK(t *testing.T, dir string) error {
 func TestLinkSystemJDKErrorNamesEachPathOnce(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "external-jdk")
 	err := linkSystemJDK(t, dir)
-	source := filepath.Join(os.Getenv("JAVM_HOME"), "jdk", "system@21")
+	source := filepath.Join(os.Getenv("JAVMS_HOME"), "jdk", "system@21")
 	assertNamesOnce(t, err, dir, source)
 	if want := "create symlink " + source + " -> " + dir + ": "; !strings.Contains(err.Error(), want) {
 		t.Fatalf("message %q, want %q", err, want)

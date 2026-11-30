@@ -15,7 +15,7 @@ import (
 
 func TestReadDefaultVersionAcceptsTrailingNewline(t *testing.T) {
 	for _, content := range []string{"21\n", "21\r\n", "21 \n\n", "  21\t\n"} {
-		t.Setenv("JAVM_HOME", t.TempDir())
+		t.Setenv("JAVMS_HOME", t.TempDir())
 		if err := os.WriteFile(defaultVersionPath(), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -27,7 +27,7 @@ func TestReadDefaultVersionAcceptsTrailingNewline(t *testing.T) {
 
 func TestReadDefaultVersionRejectsEmbeddedControlCharacters(t *testing.T) {
 	for _, content := range []string{"17\necho compromised", "17\n21\n", "17\r21", "\n21", "21\x00", "21\x00\n"} {
-		t.Setenv("JAVM_HOME", t.TempDir())
+		t.Setenv("JAVMS_HOME", t.TempDir())
 		if err := os.WriteFile(defaultVersionPath(), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +45,7 @@ func writeAliasFile(t *testing.T, name, content string) {
 }
 
 func TestAliasFileWithTrailingNewlineKeepsItsLink(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "jdk")
 	jdks, err := discovery.NewJavmSource().DiscoverManaged(context.Background())
 	if err != nil {
@@ -66,7 +66,7 @@ func TestAliasFileWithTrailingNewlineKeepsItsLink(t *testing.T) {
 }
 
 func TestInvalidAliasFileIsNotSet(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeAliasFile(t, "work", "temurin@21\necho compromised")
 
 	if got := getAlias("work"); got != "" {

@@ -10,12 +10,12 @@ import (
 	"testing"
 )
 
-// isolatePowerShellInit points JAVM_HOME and the system temp directory at
-// fresh directories and returns JAVM_HOME and the temp directory.
+// isolatePowerShellInit points JAVMS_HOME and the system temp directory at
+// fresh directories and returns JAVMS_HOME and the temp directory.
 func isolatePowerShellInit(t *testing.T) (string, string) {
 	t.Helper()
 	home, temp := t.TempDir(), t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("TMPDIR", temp)
 	t.Setenv("TMP", temp)
 	t.Setenv("TEMP", temp)
@@ -24,7 +24,7 @@ func isolatePowerShellInit(t *testing.T) (string, string) {
 
 func initScripts(t *testing.T, dir string) []string {
 	t.Helper()
-	matches, err := filepath.Glob(filepath.Join(dir, "javm-init-*.ps1"))
+	matches, err := filepath.Glob(filepath.Join(dir, "javms-init-*.ps1"))
 	if err != nil {
 		t.Fatal(err)
 	}

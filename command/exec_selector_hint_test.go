@@ -17,7 +17,7 @@ import (
 // and writes .java-version there when javaVersion is not empty.
 func execWorkspace(t *testing.T, javaVersion string) {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	dir := t.TempDir()
@@ -48,10 +48,10 @@ func TestExecSuggestsJDKFlagWithoutJavaVersion(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"21", "--", "java", "-version"}, "javm exec --jdk 21 -- java -version"},
-		{[]string{"temurin@21", "java"}, "javm exec --jdk temurin@21 -- java"},
-		{[]string{"work", "java"}, "javm exec --jdk work -- java"},
-		{[]string{"21", "--", "java", "-Dname=a b", `say "hi"`}, `javm exec --jdk 21 -- java "-Dname=a b" 'say "hi"'`},
+		{[]string{"21", "--", "java", "-version"}, "javms exec --jdk 21 -- java -version"},
+		{[]string{"temurin@21", "java"}, "javms exec --jdk temurin@21 -- java"},
+		{[]string{"work", "java"}, "javms exec --jdk work -- java"},
+		{[]string{"21", "--", "java", "-Dname=a b", `say "hi"`}, `javms exec --jdk 21 -- java "-Dname=a b" 'say "hi"'`},
 	} {
 		err := runExecCommand(t, tc.args...)
 		if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "no .java-version found") ||
@@ -74,7 +74,7 @@ func TestExecSuggestsJDKFlagWhenSelectorWordIsNotACommand(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	err := runExecCommand(t, "21", "--", "java", "-version")
 	if !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), `command "21" was not found`) ||
-		!strings.Contains(err.Error(), "javm exec --jdk 21 -- java -version") {
+		!strings.Contains(err.Error(), "javms exec --jdk 21 -- java -version") {
 		t.Fatalf("exec error = %v, want the not found error with the hint", err)
 	}
 }

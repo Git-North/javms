@@ -10,8 +10,8 @@ func TestLsRemoteDeprecationHintIsCopyable(t *testing.T) {
 		args            []string
 		hint, identfied string
 	}{
-		{args: []string{"--distribution", "zulu", ">=21 <25"}, hint: `use: javm ls-remote "zulu@>=21 <25"`, identfied: "zulu@21"},
-		{args: []string{"--distribution", "zulu", "25"}, hint: "use: javm ls-remote zulu@25\n", identfied: "zulu@25"},
+		{args: []string{"--distribution", "zulu", ">=21 <25"}, hint: `use: javms ls-remote "zulu@>=21 <25"`, identfied: "zulu@21"},
+		{args: []string{"--distribution", "zulu", "25"}, hint: "use: javms ls-remote zulu@25\n", identfied: "zulu@25"},
 	} {
 		out, logs, err := runLsRemoteCommand(t, remoteCatalog(t), tt.args...)
 		if err != nil || strings.Join(identifiers(out), " ") != tt.identfied {

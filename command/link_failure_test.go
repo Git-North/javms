@@ -55,7 +55,7 @@ func symlinkWarnings(logs *bytes.Buffer) []string {
 }
 
 func TestInstallSucceedsWhenConvenienceLinksFail(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	failAllSymlinks(t)
 	forceGOOS(t, "windows")
 	if err := setAlias("default", "temurin@17"); err != nil {
@@ -105,7 +105,7 @@ func TestUpdateSucceedsWhenConvenienceLinksFail(t *testing.T) {
 }
 
 func TestUninstallSucceedsWhenConvenienceLinksFail(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	writeManagedJDK(t, "temurin@21.0.3", "21.0.3+9", "")
 	failAllSymlinks(t)
@@ -127,7 +127,7 @@ func TestUninstallSucceedsWhenConvenienceLinksFail(t *testing.T) {
 func TestLinkLatestContinuesAfterOneLinkFails(t *testing.T) {
 	for _, failing := range []string{"temurin@17.0", "temurin@21.0"} {
 		t.Run(failing, func(t *testing.T) {
-			t.Setenv("JAVM_HOME", t.TempDir())
+			t.Setenv("JAVMS_HOME", t.TempDir())
 			writeManagedJDK(t, "temurin@17.0.12", "17.0.12+7", "")
 			writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 			failSymlinks(t, func(name string) bool { return name == failing })
@@ -150,12 +150,12 @@ func TestLinkLatestContinuesAfterOneLinkFails(t *testing.T) {
 func TestSymlinkCommandsFailWithHint(t *testing.T) {
 	t.Run("alias", func(t *testing.T) {
 		home := t.TempDir()
-		t.Setenv("JAVM_HOME", home)
+		t.Setenv("JAVMS_HOME", home)
 		root := filepath.Join(home, "jdk", "temurin@21.0.4")
 		writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 		cleanup := setupMockLs()
 		t.Cleanup(cleanup)
-		mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.4", Source: "javm", Path: root}}
+		mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.4", Source: "javms", Path: root}}
 		failAllSymlinks(t)
 		forceGOOS(t, "windows")
 
@@ -170,7 +170,7 @@ func TestSymlinkCommandsFailWithHint(t *testing.T) {
 	})
 
 	t.Run("link system JDK", func(t *testing.T) {
-		t.Setenv("JAVM_HOME", t.TempDir())
+		t.Setenv("JAVMS_HOME", t.TempDir())
 		jdk := filepath.Join(t.TempDir(), "external-jdk")
 		makeFakeJDK(t, jdk, runtime.GOOS == "darwin")
 		failAllSymlinks(t)
@@ -188,7 +188,7 @@ func TestSymlinkCommandsFailWithHint(t *testing.T) {
 }
 
 func TestInstallStillFailsOnOtherLinkErrors(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	original := readDir
 	readDir = func(string) ([]os.DirEntry, error) { return nil, fs.ErrPermission }
 	t.Cleanup(func() { readDir = original })

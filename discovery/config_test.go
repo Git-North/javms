@@ -33,7 +33,7 @@ func TestGetConfigFile(t *testing.T) {
 }
 
 func TestConfig_SaveAndLoadConfig(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "javm-test")
+	tempDir, err := os.MkdirTemp("", "javms-test")
 	if err != nil {
 		t.Fatalf("Failed to create temp directory: %v", err)
 	}

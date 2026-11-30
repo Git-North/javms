@@ -50,7 +50,7 @@ func aliasLinkTarget(t *testing.T, name string) string {
 }
 
 func TestAliasLinksDiscoveredJDK(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	jdk := discoveredJDK(t)
 	stubDiscovery(t, jdk)
 
@@ -66,10 +66,10 @@ func TestAliasLinksDiscoveredJDK(t *testing.T) {
 }
 
 func TestAliasLinksManagedJDK(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	managed := filepath.Join(cfg.Dir(), "jdk", "temurin@21.0.4")
-	stubDiscovery(t, discovery.JDK{Identifier: "temurin@21.0.4", Version: "21.0.4+7", Source: "javm", Path: managed})
+	stubDiscovery(t, discovery.JDK{Identifier: "temurin@21.0.4", Version: "21.0.4+7", Source: "javms", Path: managed})
 
 	if err := runAlias(t, "work", "temurin@21"); err != nil {
 		t.Fatalf("alias work temurin@21 error = %v", err)
@@ -80,7 +80,7 @@ func TestAliasLinksManagedJDK(t *testing.T) {
 }
 
 func TestAliasRejectsSelectorWithoutJDK(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	jdk := discoveredJDK(t)
 	stubDiscovery(t, jdk)
 
@@ -109,7 +109,7 @@ func TestAliasRejectsSelectorWithoutJDK(t *testing.T) {
 }
 
 func TestLinkAliasRemovesOnlyStaleSymlinks(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	jdkDir := filepath.Join(cfg.Dir(), "jdk")
 	if err := os.MkdirAll(jdkDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -143,10 +143,10 @@ func TestLinkAliasRemovesOnlyStaleSymlinks(t *testing.T) {
 }
 
 func TestLinkLatestKeepsDefaultLinkToDiscoveredJDK(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@17.0.12", "17.0.12+7", "")
 	jdk := discoveredJDK(t)
-	stubDiscovery(t, jdk, discovery.JDK{Identifier: "temurin@17.0.12", Version: "17.0.12+7", Source: "javm", Path: filepath.Join(cfg.Dir(), "jdk", "temurin@17.0.12")})
+	stubDiscovery(t, jdk, discovery.JDK{Identifier: "temurin@17.0.12", Version: "17.0.12+7", Source: "javms", Path: filepath.Join(cfg.Dir(), "jdk", "temurin@17.0.12")})
 	if err := SetDefaultVersion("21"); err != nil {
 		t.Fatal(err)
 	}

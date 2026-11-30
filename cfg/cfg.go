@@ -7,7 +7,7 @@ import (
 )
 
 func Dir() string {
-	home := os.Getenv("JAVM_HOME")
+	home := os.Getenv("JAVMS_HOME")
 	if home != "" {
 		return filepath.Clean(home)
 	}
@@ -20,19 +20,19 @@ func Dir() string {
 
 	switch runtime.GOOS {
 	case "windows":
-		// Windows: %LOCALAPPDATA%\javm\jdks
+		// Windows: %LOCALAPPDATA%\javms\jdks
 		localAppData := os.Getenv("LOCALAPPDATA")
-		return filepath.Join(localAppData, "javm")
+		return filepath.Join(localAppData, "javms")
 	case "darwin":
-		// macOS: ~/Library/Application Support/javm/jdks
-		return filepath.Join(homeDir, "Library", "Application Support", "javm")
+		// macOS: ~/Library/Application Support/javms/jdks
+		return filepath.Join(homeDir, "Library", "Application Support", "javms")
 	default:
-		// Linux and others: ~/.local/share/javm/jdks
+		// Linux and others: ~/.local/share/javms/jdks
 		xdgDataHome := os.Getenv("XDG_DATA_HOME")
 		if xdgDataHome == "" {
 			// Default according to XDG spec
 			xdgDataHome = filepath.Join(homeDir, ".local", "share")
 		}
-		return filepath.Join(xdgDataHome, "javm")
+		return filepath.Join(xdgDataHome, "javms")
 	}
 }

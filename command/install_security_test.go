@@ -131,7 +131,7 @@ func TestInstallReplacingRefusesSymlinkTarget(t *testing.T) {
 func TestInstallCommandDoesNotPrintUsageWhenCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	rootCmd := &cobra.Command{Use: "javm"}
+	rootCmd := &cobra.Command{Use: "javms"}
 	rootCmd.AddCommand(NewInstallCommand(installPackagesClient{}))
 	var output bytes.Buffer
 	rootCmd.SetOut(&output)
@@ -369,7 +369,7 @@ func TestDownloadValidatesStatusSizeAndCancellation(t *testing.T) {
 		if _, err := downloadWithClient(context.Background(), server.Client(), server.URL+"/jdk.zip", "", 5); err == nil || !strings.Contains(err.Error(), "exceeds 5 bytes") {
 			t.Fatalf("expected size error, got %v", err)
 		}
-		matches, err := filepath.Glob(filepath.Join(os.TempDir(), "javm-download-*"))
+		matches, err := filepath.Glob(filepath.Join(os.TempDir(), "javms-download-*"))
 		if err != nil {
 			t.Fatal(err)
 		}

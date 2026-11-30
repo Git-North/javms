@@ -8,11 +8,11 @@ import (
 
 func TestRootExecPassesChildExitStatusSilently(t *testing.T) {
 	probe := createRootExecFixture(t)
-	t.Setenv("JAVM_TEST_EXIT", "7")
+	t.Setenv("JAVMS_TEST_EXIT", "7")
 
 	stdout, stderr, code := executeRoot(t, "exec", "--jdk", "21", filepath.Base(probe))
 	if code != 7 || stderr != "" || !strings.Contains(stdout, "LABEL=") {
-		t.Fatalf("exit %d, stdout %q, stderr %q, want the child's exit 7 and nothing from javm", code, stdout, stderr)
+		t.Fatalf("exit %d, stdout %q, stderr %q, want the child's exit 7 and nothing from javms", code, stdout, stderr)
 	}
 }
 

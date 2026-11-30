@@ -130,14 +130,14 @@ func replaceSymlink(target, source string) error {
 	return nil
 }
 
-const linkUsage = "usage: javm link <path> [--name <version>]"
+const linkUsage = "usage: javms link <path> [--name <version>]"
 
 func NewLinkCommand() *cobra.Command {
 	var name string
 	cmd := &cobra.Command{
 		Use:   "link <path> [--name <version>]",
-		Short: "Register a JDK installed outside javm",
-		Long: "Create JAVM_HOME/jdk/system@<version> for a JDK installed outside javm, so it can be selected as\n" +
+		Short: "Register a JDK installed outside javms",
+		Long: "Create JAVMS_HOME/jdk/system@<version> for a JDK installed outside javms, so it can be selected as\n" +
 			"system@<version>. The version is read from the JDK; --name chooses another one.",
 		Args: UsageArgs(cobra.MaximumNArgs(2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -148,19 +148,19 @@ func NewLinkCommand() *cobra.Command {
 			case len(args) == 2 && isSystemSelector(args[0]) && name == "":
 				name, dir = args[0], args[1]
 				version := sanitizeTerminalText(strings.TrimPrefix(name, systemPrefix))
-				warnOnce(cmd.Context(), fmt.Errorf("'javm link system@%s <path>' is deprecated; use 'javm link <path> --name %s'", version, version))
+				warnOnce(cmd.Context(), fmt.Errorf("'javms link system@%s <path>' is deprecated; use 'javms link <path> --name %s'", version, version))
 			case len(args) == 2:
 				return UsageError(errors.New("too many arguments; " + linkUsage))
 			default:
 				dir = args[0]
 			}
 			if info, err := os.Stat(dir); isSystemSelector(dir) && (err != nil || !info.IsDir()) {
-				return UsageError(fmt.Errorf("%s is not a JDK directory; to see the JDK behind a link, use 'javm which %s'", quotePath(dir), sanitizeTerminalText(dir)))
+				return UsageError(fmt.Errorf("%s is not a JDK directory; to see the JDK behind a link, use 'javms which %s'", quotePath(dir), sanitizeTerminalText(dir)))
 			}
 			return linkJDK(cmd.Context(), dir, name)
 		},
-		Example: "  javm link /Library/Java/JavaVirtualMachines/temurin-21.jdk\n" +
-			"  javm link /opt/jdk-21 --name 21-custom",
+		Example: "  javms link /Library/Java/JavaVirtualMachines/temurin-21.jdk\n" +
+			"  javms link /opt/jdk-21 --name 21-custom",
 	}
 	cmd.Flags().StringVar(&name, "name", "", "version for the system@<version> identifier instead of the JDK's own")
 	return cmd
@@ -169,15 +169,15 @@ func NewLinkCommand() *cobra.Command {
 func NewUnlinkCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "unlink <link>",
-		Short: "Remove a link created by javm link",
-		Long:  "Remove a link created by 'javm link'. <link> is its identifier (system@21.0.4), its version (21.0.4)\nor the path of the linked JDK.",
+		Short: "Remove a link created by javms link",
+		Long:  "Remove a link created by 'javms link'. <link> is its identifier (system@21.0.4), its version (21.0.4)\nor the path of the linked JDK.",
 		Args:  UsageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return unlinkJDK(cmd.Context(), args[0])
 		},
-		Example: "  javm unlink system@21.0.4\n" +
-			"  javm unlink 21.0.4\n" +
-			"  javm unlink /Library/Java/JavaVirtualMachines/temurin-21.jdk",
+		Example: "  javms unlink system@21.0.4\n" +
+			"  javms unlink 21.0.4\n" +
+			"  javms unlink /Library/Java/JavaVirtualMachines/temurin-21.jdk",
 	}
 }
 
@@ -203,7 +203,7 @@ func linkJDK(ctx context.Context, dir, name string) error {
 		if target, readErr := os.Readlink(source); readErr == nil {
 			existing = target
 		}
-		return UsageError(fmt.Errorf("%s already links to %s; choose another name with --name or remove it with 'javm unlink %s'",
+		return UsageError(fmt.Errorf("%s already links to %s; choose another name with --name or remove it with 'javms unlink %s'",
 			sanitizeTerminalText(identifier), sanitizeTerminalText(existing), sanitizeTerminalText(identifier)))
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
@@ -290,11 +290,11 @@ func unlinkJDK(ctx context.Context, arg string) error {
 	}
 	if dst, err := managedInstallDestination(cfg.Dir(), arg); err == nil {
 		if info, err := os.Lstat(dst); err == nil && info.IsDir() {
-			return UsageError(fmt.Errorf("%s is a JDK installed by javm, not a link; remove it with 'javm uninstall %s'",
+			return UsageError(fmt.Errorf("%s is a JDK installed by javms, not a link; remove it with 'javms uninstall %s'",
 				sanitizeTerminalText(arg), sanitizeTerminalText(arg)))
 		}
 	}
-	return NotFoundError(fmt.Errorf("no link matches %s; see 'javm ls' for the available JDKs", quotePath(arg)))
+	return NotFoundError(fmt.Errorf("no link matches %s; see 'javms ls' for the available JDKs", quotePath(arg)))
 }
 
 // systemLinksTo lists the system@ links in jdkDir whose target is dir.
@@ -430,7 +430,7 @@ func linkAliasName(ctx context.Context, name string) error {
 
 func warnCacheInvalidation(ctx context.Context) {
 	if err := discovery.DeleteCacheFile(cfg.Dir()); err != nil {
-		warnOnce(ctx, fmt.Errorf("could not clear the discovery cache: %w; if 'javm ls' misses or still shows a JDK, run 'javm discover refresh'", err))
+		warnOnce(ctx, fmt.Errorf("could not clear the discovery cache: %w; if 'javms ls' misses or still shows a JDK, run 'javms discover refresh'", err))
 	}
 }
 
@@ -460,7 +460,7 @@ func linkDefault(ctx context.Context, managed []discovery.JDK) error {
 }
 
 // linkAlias points jdk/<name> at the JDK the alias selects in jdks, using the
-// JDK's own path so discovered JDKs outside JAVM_HOME work too. When the alias
+// JDK's own path so discovered JDKs outside JAVMS_HOME work too. When the alias
 // is unset or matches nothing in jdks, a stale jdk/<name> symlink is removed;
 // the alias file itself is left alone.
 func linkAlias(ctx context.Context, name string, jdks []discovery.JDK) error {

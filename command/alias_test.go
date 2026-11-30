@@ -24,8 +24,8 @@ func TestValidateAliasName(t *testing.T) {
 
 func TestSetAliasRejectsPathTraversal(t *testing.T) {
 	parent := t.TempDir()
-	home := filepath.Join(parent, "javm")
-	t.Setenv("JAVM_HOME", home)
+	home := filepath.Join(parent, "javms")
+	t.Setenv("JAVMS_HOME", home)
 
 	if err := setAlias("../outside", "17"); err == nil {
 		t.Fatal("setAlias() did not reject path traversal")
@@ -36,8 +36,8 @@ func TestSetAliasRejectsPathTraversal(t *testing.T) {
 }
 
 func TestSetAliasCreatesConfigurationDirectory(t *testing.T) {
-	home := filepath.Join(t.TempDir(), "new", "javm")
-	t.Setenv("JAVM_HOME", home)
+	home := filepath.Join(t.TempDir(), "new", "javms")
+	t.Setenv("JAVMS_HOME", home)
 
 	if err := setAlias("default", "17"); err != nil {
 		t.Fatalf("setAlias() returned error: %v", err)
@@ -62,7 +62,7 @@ func TestSetAliasCreatesConfigurationDirectory(t *testing.T) {
 }
 
 func TestReadAliasRejectsInvalidName(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 
 	if _, err := readAlias("../outside"); err == nil {
 		t.Fatal("readAlias() did not reject path traversal")

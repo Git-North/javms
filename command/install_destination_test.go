@@ -15,7 +15,7 @@ func TestRunInstallRejectsHostileDistribution(t *testing.T) {
 		t.Run(distribution, func(t *testing.T) {
 			base := t.TempDir()
 			home := filepath.Join(base, "home")
-			t.Setenv("JAVM_HOME", home)
+			t.Setenv("JAVMS_HOME", home)
 			client := &versionSelectionClient{packages: []discoapi.Package{{Id: "hostile", Distribution: distribution, JavaVersion: "21.0.1"}}}
 			if _, err := runInstall(context.Background(), client, "21", ""); err == nil {
 				t.Fatal("hostile package installed")
@@ -33,8 +33,8 @@ func TestRunInstallRejectsHostileDistribution(t *testing.T) {
 }
 
 func TestRunInstallBenignDistributionStaysManaged(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
-	home := os.Getenv("JAVM_HOME")
+	t.Setenv("JAVMS_HOME", t.TempDir())
+	home := os.Getenv("JAVMS_HOME")
 	archive := makeZipArchive(t, []zipTestEntry{{name: javaArchivePath(), body: "java", mode: 0755}})
 	client := &versionSelectionClient{packages: []discoapi.Package{{Id: "benign", Distribution: "temurin", JavaVersion: "21.0.1+12"}}, archive: archive}
 	version, err := runInstall(context.Background(), client, "21", "")

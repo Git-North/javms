@@ -39,9 +39,9 @@ func NewUpdateCommand(client PackagesWithInfoClient) *cobra.Command {
 			}
 			return err
 		},
-		Example: "  javm update zulu@25\n" +
-			"  javm update        # every installed distribution@feature line\n" +
-			"  javm update --dry-run",
+		Example: "  javms update zulu@25\n" +
+			"  javms update        # every installed distribution@feature line\n" +
+			"  javms update --dry-run",
 	}
 	cmd.Flags().BoolVar(&opts.keep, "keep", false, "keep the previously selected JDK after updating")
 	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, "show available updates without installing")

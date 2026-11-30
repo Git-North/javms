@@ -18,7 +18,7 @@ func TestLinkLatestTreatsMissingManagedDirectoryAsEmpty(t *testing.T) {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
 
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	cleanup := setupMockLs()
 	defer cleanup()
 	mockLsResult = nil
@@ -29,7 +29,7 @@ func TestLinkLatestTreatsMissingManagedDirectoryAsEmpty(t *testing.T) {
 }
 
 func TestLinkLatestPropagatesReadDirectoryError(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 
 	expected := fs.ErrPermission
 	originalReadDir := readDir
@@ -48,7 +48,7 @@ func TestLinkLatestContinuesAfterRemovingStaleLink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@25.0.4", "25.0.4+7", "")
 	stale := filepath.Join(cfg.Dir(), "jdk", "liberica@17.0")
 	if err := os.Symlink(filepath.Join(cfg.Dir(), "jdk", "liberica@17.0.9"), stale); err != nil {
@@ -76,7 +76,7 @@ func TestLinkLatestChecksRemoveBeforeCreatingSymlink(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	jdkDir := filepath.Join(home, "jdk")
 	if err := os.MkdirAll(jdkDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestLinkLatestChecksRemoveBeforeCreatingSymlink(t *testing.T) {
 	mockLsResult = []discovery.JDK{{
 		Identifier: "21.0.1",
 		Version:    "21.0.1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       target,
 	}}
 
@@ -131,7 +131,7 @@ func TestLinkAndUnlinkInvalidateDiscoveryCache(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	target := t.TempDir()
 	javaPath := filepath.FromSlash(discovery.ExpectedJavaPath(target, runtime.GOOS))
 	if err := os.MkdirAll(filepath.Dir(javaPath), 0o755); err != nil {
@@ -178,7 +178,7 @@ func TestLinkMakesExternalJDKDiscoverable(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	target := t.TempDir()
 	javaPath := filepath.FromSlash(discovery.ExpectedJavaPath(target, runtime.GOOS))
 	if err := os.MkdirAll(filepath.Dir(javaPath), 0o755); err != nil {

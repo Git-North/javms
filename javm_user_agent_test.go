@@ -27,7 +27,7 @@ func TestRootCommandSendsUserAgentToDiscoAPI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"result":[{"name":"Temurin","api_parameter":"temurin"}]}`))
 	}))
 	t.Cleanup(server.Close)
-	t.Setenv("JAVM_DISCO_API", server.URL)
+	t.Setenv("JAVMS_DISCO_API", server.URL)
 
 	var stdout, stderr bytes.Buffer
 	info := &debug.BuildInfo{Main: debug.Module{Version: "v1.2.3"}}

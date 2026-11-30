@@ -9,7 +9,7 @@ import (
 func NewDeactivateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "deactivate",
-		Short: "Undo javm's changes to the current shell",
+		Short: "Undo javms's changes to the current shell",
 		Args:  UsageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := deactivateRecords(os.Environ())

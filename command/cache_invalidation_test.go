@@ -16,7 +16,7 @@ import (
 const cacheWarning = "could not clear the discovery cache"
 
 // breakCacheInvalidation makes the lock of cache.json a directory, so clearing
-// the cache fails while every other file in JAVM_HOME stays writable.
+// the cache fails while every other file in JAVMS_HOME stays writable.
 func breakCacheInvalidation(t *testing.T) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Join(cfg.Dir(), ".locks", "cache.json.lock"), 0o700); err != nil {
@@ -25,7 +25,7 @@ func breakCacheInvalidation(t *testing.T) {
 }
 
 func TestLinkLatestWarnsWhenCacheCannotBeCleared(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	failSymlinks(t, func(string) bool { return false })
 	breakCacheInvalidation(t)
@@ -34,13 +34,13 @@ func TestLinkLatestWarnsWhenCacheCannotBeCleared(t *testing.T) {
 	if err := linkLatest(ctx); err != nil {
 		t.Fatalf("linkLatest() error = %v, want nil", err)
 	}
-	if got := countLines(logs, cacheWarning); got != 1 || !strings.Contains(logs.String(), "javm discover refresh") {
-		t.Fatalf("logs = %q, want one cache warning suggesting 'javm discover refresh'", logs.String())
+	if got := countLines(logs, cacheWarning); got != 1 || !strings.Contains(logs.String(), "javms discover refresh") {
+		t.Fatalf("logs = %q, want one cache warning suggesting 'javms discover refresh'", logs.String())
 	}
 }
 
 func TestLinkFailureAndCacheFailureAreBothWarnings(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	failAllSymlinks(t)
 	forceGOOS(t, "windows")
@@ -56,7 +56,7 @@ func TestLinkFailureAndCacheFailureAreBothWarnings(t *testing.T) {
 }
 
 func TestAliasSucceedsWhenCacheCannotBeCleared(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	failSymlinks(t, func(string) bool { return false })
@@ -79,7 +79,7 @@ func TestAliasSucceedsWhenCacheCannotBeCleared(t *testing.T) {
 }
 
 func TestDiscoverRefreshStillFailsWhenCacheCannotBeWritten(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	breakCacheInvalidation(t)
 	original := newManagerWithAllSources
 	// No sources: the real ones would scan the user's home directory.

@@ -44,7 +44,7 @@ func TestUseDefaultRejectsMultilineDefault(t *testing.T) {
 			if data, err := os.ReadFile(envFile); err == nil && len(data) != 0 {
 				t.Fatalf("use --default wrote records: %q", data)
 			}
-			want := filepath.Join(home, "default-version") + ": default version selector contains a forbidden control character; run 'javm default <version>' to replace it"
+			want := filepath.Join(home, "default-version") + ": default version selector contains a forbidden control character; run 'javms default <version>' to replace it"
 			if !strings.Contains(stderr, want) || strings.Contains(stderr, "usage error") || strings.Count(stderr, "\n") != 1 {
 				t.Fatalf("stderr = %q, want one warning: %q", stderr, want)
 			}

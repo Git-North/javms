@@ -109,7 +109,7 @@ func TestRunInstallResolvesExplicitJavaPatchSelector(t *testing.T) {
 
 func TestRunInstallUsesBuildFreeManagedDirectory(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	archive := makeZipArchive(t, []zipTestEntry{
 		{name: javaArchivePath(), body: "java", mode: 0755},
 		{name: "jdk/release", body: "JAVA_VERSION=\"25.0.4.1\"\nJAVA_VENDOR=\"Eclipse Adoptium\"\nOS_ARCH=\"x86_64\"", mode: 0644},
@@ -150,8 +150,8 @@ func TestRunInstallUsesBuildFreeManagedDirectory(t *testing.T) {
 
 func TestFindBestMatchJDKUsesCompleteJavaVersionOrdering(t *testing.T) {
 	jdks := []discovery.JDK{
-		{Identifier: "temurin@25.0.4+7", Version: "25.0.4+7", Source: "javm"},
-		{Identifier: "temurin@25.0.4.1+1", Version: "25.0.4.1+1", Source: "javm"},
+		{Identifier: "temurin@25.0.4+7", Version: "25.0.4+7", Source: "javms"},
+		{Identifier: "temurin@25.0.4.1+1", Version: "25.0.4.1+1", Source: "javms"},
 	}
 
 	got, err := FindBestMatchJDK(jdks, "temurin@25")
@@ -167,7 +167,7 @@ func TestFindBestMatchJDKUsesFullDiscoveredVersionWithQualifiedIdentifier(t *tes
 	jdks := []discovery.JDK{{
 		Identifier: "temurin@25",
 		Version:    "25.0.4.1+1",
-		Source:     "javm",
+		Source:     "javms",
 	}}
 
 	got, err := FindBestMatchJDK(jdks, "temurin@25.0.4.1")
@@ -181,7 +181,7 @@ func TestFindBestMatchJDKUsesFullDiscoveredVersionWithQualifiedIdentifier(t *tes
 
 func TestUseResolvesBuildFreeManagedDirectoryByCompleteVersion(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", "/usr/bin")
 	cleanup := setupMockLs()
 	defer cleanup()
@@ -190,7 +190,7 @@ func TestUseResolvesBuildFreeManagedDirectoryByCompleteVersion(t *testing.T) {
 	mockLsResult = []discovery.JDK{{
 		Identifier: "temurin@25.0.4.1",
 		Version:    "25.0.4.1+1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       path,
 	}}
 

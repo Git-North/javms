@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="felipebz/javm"
+REPO="Git-North/javms"
 MODE="${1:-latest}"
-VERIFY_ATTESTATION="${JAVM_VERIFY_ATTESTATION:-0}"
+VERIFY_ATTESTATION="${JAVMS_VERIFY_ATTESTATION:-0}"
 
 case "$VERIFY_ATTESTATION" in
   0|1) ;;
   *)
-    echo "JAVM_VERIFY_ATTESTATION must be 0 or 1." >&2
+    echo "JAVMS_VERIFY_ATTESTATION must be 0 or 1." >&2
     exit 1
     ;;
 esac
@@ -22,19 +22,19 @@ case "$ARCH" in
   *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
 esac
 
-FILENAME="javm-${OS}-${ARCH}.tar.gz"
+FILENAME="javms-${OS}-${ARCH}.tar.gz"
 
 if [[ "$OS" == "linux" || "$OS" == "darwin" ]]; then
   INSTALL_DIR="$HOME/.local/bin"
   XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-  DOC_DIR="$XDG_DATA_HOME/doc/javm"
+  DOC_DIR="$XDG_DATA_HOME/doc/javms"
 else
   echo "Unsupported OS: $OS" >&2
   exit 1
 fi
 mkdir -p "$INSTALL_DIR"
 
-SAFE_TMP="${XDG_CACHE_HOME:-$HOME/.cache}/javm-tmp"
+SAFE_TMP="${XDG_CACHE_HOME:-$HOME/.cache}/javms-tmp"
 mkdir -p "$SAFE_TMP"
 TMPROOT="$(mktemp -d "$SAFE_TMP/install-XXXXXX")"
 DOWNLOAD_DIR="$TMPROOT/download"
@@ -49,7 +49,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Installing javm [$MODE] for $OS/$ARCH → $INSTALL_DIR"
+echo "Installing javms [$MODE] for $OS/$ARCH → $INSTALL_DIR"
 
 download_nightly() {
   if ! command -v gh >/dev/null 2>&1; then
@@ -60,9 +60,9 @@ download_nightly() {
   echo "Downloading latest nightly artifact..."
   if ! gh run download \
         --repo "$REPO" \
-        --name "javm-${OS}-${ARCH}" \
+        --name "javms-${OS}-${ARCH}" \
         --dir "$DOWNLOAD_DIR" >/dev/null 2>&1; then
-    echo "Failed to download nightly artifact javm-${OS}-${ARCH}" >&2
+    echo "Failed to download nightly artifact javms-${OS}-${ARCH}" >&2
     exit 1
   fi
 
@@ -73,7 +73,7 @@ download_nightly() {
   fi
 
   CHECKSUM_PATH=""
-  for checksum_path in "$DOWNLOAD_DIR"/javm_*_checksums.txt; do
+  for checksum_path in "$DOWNLOAD_DIR"/javms_*_checksums.txt; do
     if [[ -f "$checksum_path" ]]; then
       CHECKSUM_PATH="$checksum_path"
       break
@@ -98,7 +98,7 @@ download_release() {
   local version_no_v="${tag#v}"
 
   local tar_url="https://github.com/$REPO/releases/download/$tag/$FILENAME"
-  local checksum_filename="javm_${version_no_v}_checksums.txt"
+  local checksum_filename="javms_${version_no_v}_checksums.txt"
   local checksum_url="https://github.com/$REPO/releases/download/$tag/$checksum_filename"
 
   echo "Downloading $FILENAME from release $tag..."
@@ -168,12 +168,12 @@ verify_attestation() {
   local artifact="$1"
 
   if [[ "$VERIFY_ATTESTATION" != "1" ]]; then
-    echo "Provenance verification skipped. Set JAVM_VERIFY_ATTESTATION=1 to verify with GitHub CLI."
+    echo "Provenance verification skipped. Set JAVMS_VERIFY_ATTESTATION=1 to verify with GitHub CLI."
     return
   fi
 
   if ! command -v gh >/dev/null 2>&1; then
-    echo "GitHub CLI (gh) is required when JAVM_VERIFY_ATTESTATION=1." >&2
+    echo "GitHub CLI (gh) is required when JAVMS_VERIFY_ATTESTATION=1." >&2
     exit 1
   fi
 
@@ -197,18 +197,18 @@ install_to_final() {
   echo "Installing binary to $INSTALL_DIR ..."
 
   local binary_src
-  binary_src="$(find "$EXTRACT_DIR" -type f -name javm | head -n1 || true)"
+  binary_src="$(find "$EXTRACT_DIR" -type f -name javms | head -n1 || true)"
 
   if [[ -z "$binary_src" ]]; then
-     echo "Error: Binary 'javm' not found in extracted files." >&2
+     echo "Error: Binary 'javms' not found in extracted files." >&2
      exit 1
   fi
 
   if command -v install >/dev/null; then
-    install -m 755 "$binary_src" "$INSTALL_DIR/javm"
+    install -m 755 "$binary_src" "$INSTALL_DIR/javms"
   else
-    cp "$binary_src" "$INSTALL_DIR/javm"
-    chmod +x "$INSTALL_DIR/javm"
+    cp "$binary_src" "$INSTALL_DIR/javms"
+    chmod +x "$INSTALL_DIR/javms"
   fi
 
   mkdir -p "$DOC_DIR"
@@ -252,7 +252,7 @@ esac
 
 install_to_final
 
-if ! command -v javm >/dev/null 2>&1; then
+if ! command -v javms >/dev/null 2>&1; then
   echo ""
   echo "⚠ $INSTALL_DIR is not in your PATH."
   echo "   Add this line to your shell config (e.g. ~/.bashrc, ~/.zshrc, ~/.config/fish/config.fish):"
@@ -260,4 +260,4 @@ if ! command -v javm >/dev/null 2>&1; then
   echo ""
 fi
 
-echo "✅ javm installed successfully."
+echo "✅ javms installed successfully."

@@ -11,8 +11,8 @@ import (
 
 // --- Fake the getExecutablePath and writePowerShellInitScript for testability ---
 
-var testExecutablePath = "/test/javm"
-var fakePowerShellTempFile = "/tmp/fake_javm.ps1"
+var testExecutablePath = "/test/javms"
+var fakePowerShellTempFile = "/tmp/fake_javms.ps1"
 
 func init() {
 	getExecutablePath = func() (string, error) { return testExecutablePath, nil }
@@ -20,14 +20,14 @@ func init() {
 }
 
 func TestInitCommand_Bash(t *testing.T) {
-	// Isolate from any real user config by pointing JAVM_HOME to a temp dir
+	// Isolate from any real user config by pointing JAVMS_HOME to a temp dir
 	tmp := t.TempDir()
-	oldHome, had := os.LookupEnv("JAVM_HOME")
-	os.Setenv("JAVM_HOME", tmp)
+	oldHome, had := os.LookupEnv("JAVMS_HOME")
+	os.Setenv("JAVMS_HOME", tmp)
 	if had {
-		t.Cleanup(func() { os.Setenv("JAVM_HOME", oldHome) })
+		t.Cleanup(func() { os.Setenv("JAVMS_HOME", oldHome) })
 	} else {
-		t.Cleanup(func() { os.Unsetenv("JAVM_HOME") })
+		t.Cleanup(func() { os.Unsetenv("JAVMS_HOME") })
 	}
 
 	cmd := NewInitCommand()
@@ -42,13 +42,13 @@ func TestInitCommand_Bash(t *testing.T) {
 	if !strings.Contains(output, testExecutablePath) {
 		t.Errorf("script does not contain the executable path, got: %s", output)
 	}
-	if strings.Contains(output, "::JAVM::") {
+	if strings.Contains(output, "::JAVMS::") {
 		t.Errorf("placeholder was not replaced: %s", output)
 	}
 }
 
 func TestInitUsesDefaultAsData(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	selector := "temurin@21"
 	if err := SetDefaultVersion(selector); err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestInitUsesDefaultAsData(t *testing.T) {
 			if err := cmd.Execute(); err != nil {
 				t.Fatal(err)
 			}
-			defaultInvocation := "javm use --default"
+			defaultInvocation := "javms use --default"
 			if shell == "cmd" {
 				defaultInvocation = "use --fd3"
 			}
@@ -78,7 +78,7 @@ func TestInitUsesDefaultAsData(t *testing.T) {
 }
 
 func TestInitCMDInitializesDefaultWithoutRecursion(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	if err := SetDefaultVersion("temurin@21"); err != nil {
 		t.Fatal(err)
 	}
@@ -91,19 +91,19 @@ func TestInitCMDInitializesDefaultWithoutRecursion(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := output.String()
-	if !strings.Contains(script, `"%_JAVM_EXECUTABLE%" use --fd3 "%_JAVM_ENV_FILE%" --default`) {
+	if !strings.Contains(script, `"%_JAVMS_EXECUTABLE%" use --fd3 "%_JAVMS_ENV_FILE%" --default`) {
 		t.Fatal("CMD init does not invoke the executable directly for default initialization")
 	}
-	if strings.Contains(script, "call javm use --default") {
+	if strings.Contains(script, "call javms use --default") {
 		t.Fatal("CMD init recursively invokes its own wrapper")
 	}
-	if !strings.Contains(script, "if not defined _JAVM_DEFAULT_INITIALIZED goto javm_initialize_default") {
+	if !strings.Contains(script, "if not defined _JAVMS_DEFAULT_INITIALIZED goto javms_initialize_default") {
 		t.Fatal("CMD init does not guard default initialization per session")
 	}
 }
 
 func TestInitCMDWithoutDefaultKeepsRuntimeInitialization(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	cmd := NewInitCommand()
 	var output bytes.Buffer
 	cmd.SetOut(&output)
@@ -111,7 +111,7 @@ func TestInitCMDWithoutDefaultKeepsRuntimeInitialization(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(output.String(), "::JAVM_DEFAULT_INIT::") {
+	if strings.Contains(output.String(), "::JAVMS_DEFAULT_INIT::") {
 		t.Fatal("CMD init left the default initialization placeholder in the wrapper")
 	}
 	if !strings.Contains(output.String(), "use --fd3") || !strings.Contains(output.String(), "--default") {
@@ -120,7 +120,7 @@ func TestInitCMDWithoutDefaultKeepsRuntimeInitialization(t *testing.T) {
 }
 
 func TestInitPowerShellUsesDefaultAsData(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	selector := "temurin@21"
 	if err := SetDefaultVersion(selector); err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestInitPowerShellUsesDefaultAsData(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(generatedScript, "javm use --default") {
+	if !strings.Contains(generatedScript, "javms use --default") {
 		t.Fatal("PowerShell init does not invoke the static default path")
 	}
 	if strings.Contains(generatedScript, selector) {
@@ -152,7 +152,7 @@ func TestInitPowerShellUsesDefaultAsData(t *testing.T) {
 // init still emits `javm use --default`, which warns, and never the payload.
 func TestInitToleratesTamperedDefault(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	payload := "17\necho compromised"
 	if err := os.WriteFile(filepath.Join(home, "default-version"), []byte(payload), 0o600); err != nil {
 		t.Fatal(err)
@@ -165,7 +165,7 @@ func TestInitToleratesTamperedDefault(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("init error = %v, want the wrapper despite the invalid default", err)
 	}
-	if !strings.Contains(output.String(), "javm use --default") {
+	if !strings.Contains(output.String(), "javms use --default") {
 		t.Fatal("init did not run use --default, which reports the invalid file")
 	}
 	if strings.Contains(output.String(), payload) || strings.Contains(output.String(), "echo compromised") {
@@ -182,8 +182,8 @@ func TestEscapeExecutablePath(t *testing.T) {
 		{shell: "bash", path: `/tmp/$(command)\"`, want: `/tmp/\$(command)\\\"`},
 		{shell: "fish", path: `/tmp/$(command)\"`, want: `/tmp/\$\(command\)\\\"`},
 		{shell: "nu", path: `/tmp/$path\"`, want: `/tmp/$path\\\"`},
-		{shell: "pwsh", path: `C:\it's\javm.exe`, want: `C:\it''s\javm.exe`},
-		{shell: "cmd", path: `C:\100%\javm.exe`, want: `C:\100%%\javm.exe`},
+		{shell: "pwsh", path: `C:\it's\javms.exe`, want: `C:\it''s\javms.exe`},
+		{shell: "cmd", path: `C:\100%\javms.exe`, want: `C:\100%%\javms.exe`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.shell, func(t *testing.T) {
@@ -205,14 +205,14 @@ func TestEscapeExecutablePath(t *testing.T) {
 }
 
 func TestInitCommand_PowerShell(t *testing.T) {
-	// Isolate from any real user config by pointing JAVM_HOME to a temp dir
+	// Isolate from any real user config by pointing JAVMS_HOME to a temp dir
 	tmp := t.TempDir()
-	oldHome, had := os.LookupEnv("JAVM_HOME")
-	os.Setenv("JAVM_HOME", tmp)
+	oldHome, had := os.LookupEnv("JAVMS_HOME")
+	os.Setenv("JAVMS_HOME", tmp)
 	if had {
-		t.Cleanup(func() { os.Setenv("JAVM_HOME", oldHome) })
+		t.Cleanup(func() { os.Setenv("JAVMS_HOME", oldHome) })
 	} else {
-		t.Cleanup(func() { os.Unsetenv("JAVM_HOME") })
+		t.Cleanup(func() { os.Unsetenv("JAVMS_HOME") })
 	}
 
 	cmd := NewInitCommand()
@@ -231,9 +231,9 @@ func TestInitCommand_PowerShell(t *testing.T) {
 }
 
 func TestInitCommand_CMD(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	oldExecutablePath := testExecutablePath
-	testExecutablePath = `C:\Program Files\javm & tools\100%^\javm.exe`
+	testExecutablePath = `C:\Program Files\javms & tools\100%^\javms.exe`
 	t.Cleanup(func() { testExecutablePath = oldExecutablePath })
 
 	cmd := NewInitCommand()
@@ -245,19 +245,19 @@ func TestInitCommand_CMD(t *testing.T) {
 	}
 
 	output := buf.String()
-	if !strings.Contains(output, `set "_JAVM_EXECUTABLE=C:\Program Files\javm & tools\100%%^\javm.exe"`) {
+	if !strings.Contains(output, `set "_JAVMS_EXECUTABLE=C:\Program Files\javms & tools\100%%^\javms.exe"`) {
 		t.Errorf("cmd wrapper does not safely embed the executable path, got: %s", output)
 	}
 	if !strings.Contains(output, `setlocal DisableDelayedExpansion`) {
 		t.Errorf("cmd wrapper must preserve exclamation marks in paths, got: %s", output)
 	}
-	if !strings.Contains(output, `exit /b %_JAVM_EXIT_CODE%`) {
+	if !strings.Contains(output, `exit /b %_JAVMS_EXIT_CODE%`) {
 		t.Errorf("cmd wrapper does not propagate the exit code, got: %s", output)
 	}
-	if !strings.Contains(output, `"%_JAVM_EXECUTABLE%" %~1 --fd3 "%_JAVM_ENV_FILE%" %2 %3 %4 %5 %6 %7 %8 %9`) {
+	if !strings.Contains(output, `"%_JAVMS_EXECUTABLE%" %~1 --fd3 "%_JAVMS_ENV_FILE%" %2 %3 %4 %5 %6 %7 %8 %9`) {
 		t.Errorf("cmd wrapper does not keep --fd3 local to the environment command, got: %s", output)
 	}
-	if strings.Contains(output, "::JAVM::") {
+	if strings.Contains(output, "::JAVMS::") {
 		t.Errorf("placeholder was not replaced: %s", output)
 	}
 }
@@ -265,10 +265,10 @@ func TestInitCommand_CMD(t *testing.T) {
 // cmd.exe can miss goto labels in a batch file with bare LF line endings,
 // depending on where the labels fall in the file.
 func TestInitCommand_CMDUsesCRLFLineEndings(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	for _, withDefault := range []bool{false, true} {
 		if withDefault {
-			if err := os.WriteFile(filepath.Join(os.Getenv("JAVM_HOME"), "default-version"), []byte("21"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(os.Getenv("JAVMS_HOME"), "default-version"), []byte("21"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -309,14 +309,14 @@ func TestSortedShells(t *testing.T) {
 }
 
 func TestInitCommand_Nushell(t *testing.T) {
-	// Isolate from any real user config by pointing JAVM_HOME to a temp dir
+	// Isolate from any real user config by pointing JAVMS_HOME to a temp dir
 	tmp := t.TempDir()
-	oldHome, had := os.LookupEnv("JAVM_HOME")
-	os.Setenv("JAVM_HOME", tmp)
+	oldHome, had := os.LookupEnv("JAVMS_HOME")
+	os.Setenv("JAVMS_HOME", tmp)
 	if had {
-		t.Cleanup(func() { os.Setenv("JAVM_HOME", oldHome) })
+		t.Cleanup(func() { os.Setenv("JAVMS_HOME", oldHome) })
 	} else {
-		t.Cleanup(func() { os.Unsetenv("JAVM_HOME") })
+		t.Cleanup(func() { os.Unsetenv("JAVMS_HOME") })
 	}
 
 	cmd := NewInitCommand()
@@ -331,7 +331,7 @@ func TestInitCommand_Nushell(t *testing.T) {
 	if !strings.Contains(output, testExecutablePath) {
 		t.Errorf("script does not contain the executable path, got: %s", output)
 	}
-	if !strings.Contains(output, "def --env --wrapped javm") {
+	if !strings.Contains(output, "def --env --wrapped javms") {
 		t.Errorf("script does not look like a nushell script, got: %s", output)
 	}
 }

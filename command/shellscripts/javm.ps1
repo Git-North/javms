@@ -1,6 +1,6 @@
-function global:javm
+function global:javms
 {
-    $javmExecutable = '::JAVM::'
+    $javmExecutable = '::JAVMS::'
 
     if ($args.Length -gt 0 -and ($args[0] -eq 'use' -or $args[0] -eq 'deactivate')) {
         $fd3 = [System.IO.Path]::GetTempFileName()

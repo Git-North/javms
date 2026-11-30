@@ -10,7 +10,7 @@ import (
 const (
 	legacyWarning   = "Warning: using legacy default.alias as the default"
 	ignoredWarning  = "Warning: ignoring legacy default.alias because default-version is set"
-	noDefaultSetMsg = "Error: not found: no default JDK is set; set one with 'javm default <selector>'\n"
+	noDefaultSetMsg = "Error: not found: no default JDK is set; set one with 'javms default <selector>'\n"
 )
 
 func writeHomeFile(t *testing.T, home, name, content string) {
@@ -73,7 +73,7 @@ func TestDefaultWithoutArgumentRunsNoDiscovery(t *testing.T) {
 func TestDefaultWithTwoArgumentsIsUsageError(t *testing.T) {
 	isolatedWorkspace(t)
 	_, stderr, code := executeRoot(t, "default", "a", "b")
-	if code != exitUsage || !strings.HasSuffix(stderr, "Run 'javm default --help' for usage.\n") {
+	if code != exitUsage || !strings.HasSuffix(stderr, "Run 'javms default --help' for usage.\n") {
 		t.Fatalf("default a b = %q, exit %d; want the usage error with the help hint", stderr, code)
 	}
 }

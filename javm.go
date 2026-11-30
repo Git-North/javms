@@ -137,9 +137,9 @@ func vcsSettings(info *debug.BuildInfo) (revision, revisionTime string, modified
 
 func newRootCommand(app application) *cobra.Command {
 	root := &cobra.Command{
-		Use:              "javm",
+		Use:              "javms",
 		TraverseChildren: true,
-		Long:             "Java Version Manager (https://javm.dev).",
+		Long:             "Java Version Manager (https://github.com/Git-North/javms), a fork of felipebz/javm.",
 		SilenceUsage:     true,
 		Args:             command.UsageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -178,7 +178,7 @@ func newRootCommand(app application) *cobra.Command {
 		command.NewDefaultCommand(),
 		command.NewConfigCommand(app.client),
 	)
-	root.Flags().Bool("version", false, "print the javm version")
+	root.Flags().Bool("version", false, "print the javms version")
 	root.PersistentFlags().Bool("debug", false, "enable verbose debug logging")
 	root.PersistentFlags().Bool("quiet", false, "suppress non-error logs")
 	root.PersistentPreRun = func(cmd *cobra.Command, args []string) {

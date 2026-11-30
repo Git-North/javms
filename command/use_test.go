@@ -49,14 +49,14 @@ func TestUse(t *testing.T) {
 	cleanup := setupMockLs()
 	defer cleanup()
 	mockLsResult = []discovery.JDK{
-		{Identifier: "1.6.0", Version: "1.6.0", Source: "javm", Path: filepath.Join(cfg.Dir(), "jdk", "1.6.0")},
-		{Identifier: "1.7.0", Version: "1.7.0", Source: "javm", Path: filepath.Join(cfg.Dir(), "jdk", "1.7.0")},
-		{Identifier: "1.7.2", Version: "1.7.2", Source: "javm", Path: mockJdkPath},
-		{Identifier: "1.8.0", Version: "1.8.0", Source: "javm", Path: filepath.Join(cfg.Dir(), "jdk", "1.8.0")},
+		{Identifier: "1.6.0", Version: "1.6.0", Source: "javms", Path: filepath.Join(cfg.Dir(), "jdk", "1.6.0")},
+		{Identifier: "1.7.0", Version: "1.7.0", Source: "javms", Path: filepath.Join(cfg.Dir(), "jdk", "1.7.0")},
+		{Identifier: "1.7.2", Version: "1.7.2", Source: "javms", Path: mockJdkPath},
+		{Identifier: "1.8.0", Version: "1.8.0", Source: "javms", Path: filepath.Join(cfg.Dir(), "jdk", "1.8.0")},
 	}
 	os.Setenv("PATH", "/usr/local/bin"+sep+filepath.Join(cfg.Dir(), "jdk", "1.6.0", "bin")+sep+"/usr/bin")
 	os.Setenv("JAVA_HOME", "/system-jdk")
-	for _, key := range []string{"JAVA_HOME_BEFORE_JAVM", "JAVM_ACTIVE_JAVA_HOME"} {
+	for _, key := range []string{"JAVA_HOME_BEFORE_JAVMS", "JAVMS_ACTIVE_JAVA_HOME"} {
 		t.Setenv(key, "")
 		os.Unsetenv(key)
 	}
@@ -67,8 +67,8 @@ func TestUse(t *testing.T) {
 	expected := []string{
 		"SET\tPATH\t" + javaPath + sep + "/usr/local/bin" + sep + "/usr/bin",
 		"SET\tJAVA_HOME\t" + javaHome,
-		"SET\tJAVM_ACTIVE_JAVA_HOME\t" + javaHome,
-		"SET\tJAVA_HOME_BEFORE_JAVM\t" + "/system-jdk",
+		"SET\tJAVMS_ACTIVE_JAVA_HOME\t" + javaHome,
+		"SET\tJAVA_HOME_BEFORE_JAVMS\t" + "/system-jdk",
 	}
 	if !reflect.DeepEqual(actual, expected) {
 		t.Fatalf("actual: %v != expected: %v", actual, expected)
@@ -77,7 +77,7 @@ func TestUse(t *testing.T) {
 
 func TestUseDefaultReadsSelectorAsData(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", "/usr/bin")
 	if err := SetDefaultVersion("temurin@21"); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestUseDefaultReadsSelectorAsData(t *testing.T) {
 	mockLsResult = []discovery.JDK{{
 		Identifier: "temurin@21.0.1",
 		Version:    "21.0.1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       jdkPath,
 	}}
 

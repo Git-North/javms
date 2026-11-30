@@ -10,7 +10,7 @@ import (
 )
 
 func TestAliasLocksStayInLocksDirectory(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	failAllSymlinks(t)
@@ -24,7 +24,7 @@ func TestAliasLocksStayInLocksDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(filepath.Join(cfg.Dir(), ".work.alias.lock")); !os.IsNotExist(err) {
-		t.Fatalf(".work.alias.lock is in JAVM_HOME: %v", err)
+		t.Fatalf(".work.alias.lock is in JAVMS_HOME: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(cfg.Dir(), ".locks", "work.alias.lock")); err != nil {
 		t.Fatalf("alias lock is not in .locks: %v", err)

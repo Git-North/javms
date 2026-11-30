@@ -19,7 +19,7 @@ func main() {
 	fmt.Printf("ARGS=%q\n", os.Args[1:])
 
 	// Kill this process with SIGTERM, like `kill -TERM $$` in a shell.
-	if os.Getenv("JAVM_TEST_KILL_SELF") != "" {
+	if os.Getenv("JAVMS_TEST_KILL_SELF") != "" {
 		self, _ := os.FindProcess(os.Getpid())
 		_ = self.Signal(syscall.SIGTERM)
 		time.Sleep(10 * time.Second)
@@ -27,7 +27,7 @@ func main() {
 
 	// Handle SIGINT like a build tool that cleans up: write the PID to the
 	// ready file, wait for SIGINT and exit with 5.
-	if ready := os.Getenv("JAVM_TEST_READY_FILE"); ready != "" {
+	if ready := os.Getenv("JAVMS_TEST_READY_FILE"); ready != "" {
 		interrupts := make(chan os.Signal, 1)
 		signal.Notify(interrupts, os.Interrupt)
 		if err := os.WriteFile(ready, []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
@@ -42,7 +42,7 @@ func main() {
 		}
 	}
 
-	if value := os.Getenv("JAVM_TEST_EXIT"); value != "" {
+	if value := os.Getenv("JAVMS_TEST_EXIT"); value != "" {
 		code, err := strconv.Atoi(value)
 		if err == nil {
 			os.Exit(code)

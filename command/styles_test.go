@@ -33,7 +33,7 @@ func TestStylesStayPlainForNonTerminalWriter(t *testing.T) {
 	clearColorEnv(t)
 
 	styles := newStyles(&bytes.Buffer{})
-	for _, value := range []string{styles.Header("NAME"), styles.Accent("25, temurin@25"), styles.Dim("javm")} {
+	for _, value := range []string{styles.Header("NAME"), styles.Accent("25, temurin@25"), styles.Dim("javms")} {
 		if strings.Contains(value, "\x1b") {
 			t.Errorf("unstyled writer produced escapes: %q", value)
 		}
@@ -143,7 +143,7 @@ func TestStylesApplyHierarchyForForcedProfile(t *testing.T) {
 		}
 	})
 
-	t.Run("accent value uses the javm color", func(t *testing.T) {
+	t.Run("accent value uses the javms color", func(t *testing.T) {
 		want := "\x1b[38;2;216;84;10mliberica@25\x1b[0m"
 		if got := styles.Accent("liberica@25"); got != want {
 			t.Errorf("got %q, want %q", got, want)
@@ -151,15 +151,15 @@ func TestStylesApplyHierarchyForForcedProfile(t *testing.T) {
 	})
 
 	t.Run("dim value is faint and uncolored", func(t *testing.T) {
-		got := styles.Dim("javm")
+		got := styles.Dim("javms")
 		if !strings.Contains(got, termenv.CSI+termenv.FaintSeq+"m") {
 			t.Errorf("value %q is not dimmed", got)
 		}
 		if strings.Contains(got, "38;") {
 			t.Errorf("dim value %q is colored, want a color independent dim", got)
 		}
-		if plain := stripANSI(got); plain != "javm" {
-			t.Errorf("dim text = %q, want %q", plain, "javm")
+		if plain := stripANSI(got); plain != "javms" {
+			t.Errorf("dim text = %q, want %q", plain, "javms")
 		}
 	})
 }
@@ -210,12 +210,12 @@ func TestTableStylesKeepAlignmentAndPlainText(t *testing.T) {
 
 	rows := [][]tableCell{
 		{{"NAME", roleHeader}, {"SOURCE", roleHeader}, {"SELECTED BY", roleHeader}},
-		{{"liberica@25.0.4.1", roleDefault}, {"javm", roleDim}, {"25, liberica@25", roleAccent}},
-		{{"temurin@25.0.4.1", roleDefault}, {"javm", roleDim}, {"temurin@25", roleAccent}},
-		{{"graalvm@25.0.2", roleDefault}, {"javm", roleDim}, {"graalvm@25", roleAccent}},
-		{{"liberica@25.0.2", roleDim}, {"javm", roleDim}},
-		{{"temurin@24.0.2", roleDefault}, {"javm", roleDim}, {"24, temurin@24", roleAccent}},
-		{{"temurin@21.0.12.1", roleDefault}, {"javm", roleDim}, {"21, temurin@21", roleAccent}},
+		{{"liberica@25.0.4.1", roleDefault}, {"javms", roleDim}, {"25, liberica@25", roleAccent}},
+		{{"temurin@25.0.4.1", roleDefault}, {"javms", roleDim}, {"temurin@25", roleAccent}},
+		{{"graalvm@25.0.2", roleDefault}, {"javms", roleDim}, {"graalvm@25", roleAccent}},
+		{{"liberica@25.0.2", roleDim}, {"javms", roleDim}},
+		{{"temurin@24.0.2", roleDefault}, {"javms", roleDim}, {"24, temurin@24", roleAccent}},
+		{{"temurin@21.0.12.1", roleDefault}, {"javms", roleDim}, {"21, temurin@21", roleAccent}},
 	}
 
 	var plain bytes.Buffer

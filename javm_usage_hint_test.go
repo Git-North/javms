@@ -16,13 +16,13 @@ func TestCommandLineShapeErrorsPointToHelp(t *testing.T) {
 		message string
 		path    string
 	}{
-		{[]string{"default", "a", "b"}, "accepts at most 1 arg(s), received 2", "javm default"},
-		{[]string{"alias", "a", "b", "c"}, "accepts between 1 and 2 arg(s), received 3", "javm alias"},
-		{[]string{"ls", "--bogus"}, "unknown flag: --bogus", "javm ls"},
-		{[]string{"ls-remote", "--os"}, "flag needs an argument: --os", "javm ls-remote"},
-		{[]string{"frobnicate"}, `unknown command "frobnicate" for "javm"`, "javm"},
-		{[]string{"discover", "bogus"}, `unknown command "bogus" for "javm discover"`, "javm discover"},
-		{[]string{"discover", "refresh", "x"}, `unknown command "x" for "javm discover refresh"`, "javm discover refresh"},
+		{[]string{"default", "a", "b"}, "accepts at most 1 arg(s), received 2", "javms default"},
+		{[]string{"alias", "a", "b", "c"}, "accepts between 1 and 2 arg(s), received 3", "javms alias"},
+		{[]string{"ls", "--bogus"}, "unknown flag: --bogus", "javms ls"},
+		{[]string{"ls-remote", "--os"}, "flag needs an argument: --os", "javms ls-remote"},
+		{[]string{"frobnicate"}, `unknown command "frobnicate" for "javms"`, "javms"},
+		{[]string{"discover", "bogus"}, `unknown command "bogus" for "javms discover"`, "javms discover"},
+		{[]string{"discover", "refresh", "x"}, `unknown command "x" for "javms discover refresh"`, "javms discover refresh"},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			stderr, err := executeRootError(t, tc.args...)

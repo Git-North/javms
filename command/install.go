@@ -46,17 +46,17 @@ func NewInstallCommand(client PackagesWithInfoClient) *cobra.Command {
 			}
 			return warnLinkFailures(cmd.Context(), linkLatest(cmd.Context()))
 		},
-		Example: "  javm install 21\n" +
-			"  javm install ~21.0.4 # same as \">=21.0.4 <21.1.0\"",
+		Example: "  javms install 21\n" +
+			"  javms install ~21.0.4 # same as \">=21.0.4 <21.1.0\"",
 	}
 	cmd.Flags().StringVarP(&customInstallDestination, "output", "o", "",
-		"new, non-existing destination directory (JDKs outside $JAVM_HOME/jdk are unmanaged unless linked)")
+		"new, non-existing destination directory (JDKs outside $JAVMS_HOME/jdk are unmanaged unless linked)")
 	return cmd
 }
 
 func runInstall(ctx context.Context, client PackagesWithInfoClient, selector string, dst string) (string, error) {
 	if name, ok := distributionWithoutVersion(selector); ok {
-		return "", UsageError(fmt.Errorf("a version is required: use %q; run 'javm ls-remote %s' to see the available versions",
+		return "", UsageError(fmt.Errorf("a version is required: use %q; run 'javms ls-remote %s' to see the available versions",
 			name+"@<version>", sanitizeTerminalText(name)))
 	}
 	rng, err := javaversion.ParseRange(selector)
@@ -137,7 +137,7 @@ func refuseBrokenDestination(local []discovery.JDK, dst string) error {
 	if slices.ContainsFunc(local, func(jdk discovery.JDK) bool { return jdk.Identifier == name }) {
 		return nil
 	}
-	return fmt.Errorf("%s already exists but is not a valid JDK; run \"javm uninstall %s\" to remove it first",
+	return fmt.Errorf("%s already exists but is not a valid JDK; run \"javms uninstall %s\" to remove it first",
 		sanitizeTerminalText(dst), sanitizeTerminalText(name))
 }
 

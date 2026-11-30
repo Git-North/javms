@@ -24,7 +24,7 @@ func TestLegacySelectorHint(t *testing.T) {
 }
 
 func TestRunInstallHintsLegacySelector(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	client := &versionSelectionClient{packages: []discoapi.Package{
 		{Id: "eight", JavaVersion: "8.0.502+9", Distribution: "temurin", DistributionVersion: "8.0.502"},
 	}}

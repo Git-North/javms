@@ -51,8 +51,8 @@ func TestDownloadSendsUserAgentOnEveryHop(t *testing.T) {
 		ctx  context.Context
 		want string
 	}{
-		{"runtime", WithRuntime(context.Background(), Runtime{UserAgent: "javm/9.9.9 (+https://github.com/felipebz/javm)"}), "javm/9.9.9 (+https://github.com/felipebz/javm)"},
-		{"no runtime", context.Background(), "javm/dev (+https://github.com/felipebz/javm)"},
+		{"runtime", WithRuntime(context.Background(), Runtime{UserAgent: "javms/9.9.9 (+https://github.com/Git-North/javms)"}), "javms/9.9.9 (+https://github.com/Git-North/javms)"},
+		{"no runtime", context.Background(), "javms/dev (+https://github.com/Git-North/javms)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			recorder.agents = map[string]string{}

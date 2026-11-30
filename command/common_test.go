@@ -80,7 +80,7 @@ func TestShellEnvironmentRejectsInvalidRecordsBeforeWriting(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			records := []string{"SET\tJAVA_HOME\t/opt/valid", tt.record, "UNSET\tJAVM_CURRENT"}
+			records := []string{"SET\tJAVA_HOME\t/opt/valid", tt.record, "UNSET\tJAVMS_CURRENT"}
 			assertInvalid := func(err error) {
 				t.Helper()
 				if err == nil || !strings.Contains(err.Error(), "invalid shell environment record 2:") {
@@ -143,8 +143,8 @@ func TestShellEnvironmentPreservesValidRecordFormat(t *testing.T) {
 		},
 		{
 			name:    "SET and UNSET records",
-			records: []string{"SET\tJAVA_HOME\tC:\\Program Files\\Java", "SET\tJAVM_CURRENT\t", "UNSET\tJAVM_PREVIOUS"},
-			want:    "SET\tJAVA_HOME\tC:\\Program Files\\Java\nSET\tJAVM_CURRENT\t\nUNSET\tJAVM_PREVIOUS\n",
+			records: []string{"SET\tJAVA_HOME\tC:\\Program Files\\Java", "SET\tJAVMS_CURRENT\t", "UNSET\tJAVMS_PREVIOUS"},
+			want:    "SET\tJAVA_HOME\tC:\\Program Files\\Java\nSET\tJAVMS_CURRENT\t\nUNSET\tJAVMS_PREVIOUS\n",
 		},
 		{
 			name:    "literal shell punctuation and Unicode",
@@ -177,14 +177,14 @@ func TestShellEnvironmentPreservesValidRecordFormat(t *testing.T) {
 	}
 }
 
-// The last record of use and deactivate carries JAVA_HOME_BEFORE_JAVM, which
+// The last record of use and deactivate carries JAVA_HOME_BEFORE_JAVMS, which
 // deactivate needs to restore JAVA_HOME, so it must survive line-based readers.
 func TestFD3FileTerminatesEveryUseAndDeactivateRecord(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	t.Setenv("JAVA_HOME", "/orig")
-	t.Setenv("JAVA_HOME_BEFORE_JAVM", "/orig")
-	t.Setenv("JAVM_ACTIVE_JAVA_HOME", "")
-	os.Unsetenv("JAVM_ACTIVE_JAVA_HOME")
+	t.Setenv("JAVA_HOME_BEFORE_JAVMS", "/orig")
+	t.Setenv("JAVMS_ACTIVE_JAVA_HOME", "")
+	os.Unsetenv("JAVMS_ACTIVE_JAVA_HOME")
 	t.Setenv("PATH", "/usr/bin")
 	jdk := filepath.Join(t.TempDir(), "temurin@21.0.1")
 	used, err := usePath(jdk)
@@ -228,14 +228,14 @@ func TestShellIntegrationErrorMessage(t *testing.T) {
 			name: "detected shell",
 			hint: shellIntegrationHint{
 				name:    "PowerShell",
-				command: `iex "$(javm init pwsh)"`,
+				command: `iex "$(javms init pwsh)"`,
 			},
 			ok:   true,
-			want: "shell integration is not active; enable javm for PowerShell with:\niex \"$(javm init pwsh)\"",
+			want: "shell integration is not active; enable javms for PowerShell with:\niex \"$(javms init pwsh)\"",
 		},
 		{
 			name: "unknown shell",
-			want: "shell integration is not active; run `javm init <shell>` and invoke javm through the generated shell wrapper",
+			want: "shell integration is not active; run `javms init <shell>` and invoke javms through the generated shell wrapper",
 		},
 	}
 

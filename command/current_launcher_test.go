@@ -80,7 +80,7 @@ func TestCurrentPrefersJavaHomeOverJavaHomeTool(t *testing.T) {
 	t.Setenv("JAVA_HOME", macOSBundle(t, managed))
 	mockLsResult = []discovery.JDK{
 		{Identifier: "temurin@25", Source: "system", Path: system},
-		{Identifier: "zulu@21.0.4", Source: "javm", Path: managed},
+		{Identifier: "zulu@21.0.4", Source: "javms", Path: managed},
 	}
 
 	out, err := runCurrent(t)

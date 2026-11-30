@@ -15,7 +15,7 @@ import (
 const hidesSelector = "hides the version selector"
 
 func TestAliasRejectsSelectorLikeNames(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 
@@ -31,7 +31,7 @@ func TestAliasRejectsSelectorLikeNames(t *testing.T) {
 }
 
 func TestAliasAcceptsOrdinaryNames(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	writeManagedJDK(t, "temurin@17.0.12", "17.0.12+7", "")
@@ -44,7 +44,7 @@ func TestAliasAcceptsOrdinaryNames(t *testing.T) {
 }
 
 func TestLegacySelectorLikeAliasStillResolves(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	writeManagedJDK(t, "temurin@17.0.12", "17.0.12+7", "")
@@ -60,7 +60,7 @@ func TestLegacySelectorLikeAliasStillResolves(t *testing.T) {
 	if err := which.ExecuteContext(ctx); err != nil || !strings.Contains(out.String(), "temurin@21.0.4") {
 		t.Fatalf("which 17 = %q, %v, want the JDK of the legacy alias", out.String(), err)
 	}
-	if got := countLines(logs, hidesSelector+" 17"); got != 1 || !strings.Contains(logs.String(), "javm unalias 17") {
+	if got := countLines(logs, hidesSelector+" 17"); got != 1 || !strings.Contains(logs.String(), "javms unalias 17") {
 		t.Fatalf("logs = %q, want one warning with the rename hint", logs.String())
 	}
 
@@ -83,7 +83,7 @@ func TestLegacySelectorLikeAliasStillResolves(t *testing.T) {
 }
 
 func TestUseDefaultIgnoresUnrelatedSelectorLikeAlias(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	if err := SetDefaultVersion("21"); err != nil {
