@@ -125,6 +125,7 @@ func jdkWithHome(jdks []discovery.JDK, home string) (discovery.JDK, bool) {
 }
 
 func canonicalHome(path string) string {
+	path = followSwitchLink(path) // EvalSymlinks does not follow Windows junctions. [Claude, 2026-11-30]
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		path = resolved
 	}

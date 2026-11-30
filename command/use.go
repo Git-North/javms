@@ -21,6 +21,11 @@ func NewUseCommand() *cobra.Command {
 				if len(args) != 0 {
 					return UsageError(fmt.Errorf("--default cannot be combined with a version argument"))
 				}
+				// While a switch is on, new shells follow it instead of the default. [Claude, 2026-11-30]
+				if records, on := switchStartupRecords(cmd.Context(), os.Environ()); on {
+					fd3, _ := cmd.Flags().GetString("fd3")
+					return printForShellToEval(records, fd3)
+				}
 				var err error
 				ver, err = readDefaultVersion()
 				if errors.Is(err, os.ErrNotExist) {

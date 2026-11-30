@@ -48,6 +48,7 @@ func NewDefaultCommand() *cobra.Command {
 			if err := os.Remove(filepath.Join(cfg.Dir(), "default.alias")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				warnOnce(cmd.Context(), fmt.Errorf("remove legacy default.alias: %w", err))
 			}
+			warnDefaultShadowed(cmd.Context())
 			// default-version is already written and selection does not use the link.
 			return warnLinkFailures(cmd.Context(), pointLink(cmd.Context(), "default", jdk.Path))
 		},

@@ -164,6 +164,7 @@ func newRootCommand(app application) *cobra.Command {
 		command.NewLinkCommand(),
 		command.NewUnlinkCommand(),
 		command.NewUseCommand(),
+		command.NewSwitchCommand(),
 		command.NewCurrentCommand(),
 		command.NewLsCommand(),
 		command.NewLsRemoteCommand(app.client),

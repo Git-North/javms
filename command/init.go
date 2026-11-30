@@ -89,7 +89,7 @@ func NewInitCommand() *cobra.Command {
 				// cmd.exe can miss goto labels in a batch file with bare LF
 				// line endings, and the embedded script is checked out with LF.
 				script = strings.ReplaceAll(strings.ReplaceAll(script, "\r\n", "\n"), "\n", "\r\n")
-			} else if defaultConfigured {
+			} else if defaultConfigured || switchIsOn() { // `use --default` also applies the switch. [Claude, 2026-11-30]
 				script += "\njavms use --default\n"
 			}
 
