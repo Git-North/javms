@@ -59,11 +59,13 @@ function Get-UserValue([string]$Name) {
     return $environmentKey.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
 }
 
+# The registry type of a value, or 'absent'. [Claude, 2026-11-30]
 function Get-UserKind([string]$Name) {
     if ($null -eq (Get-UserValue $Name)) { return 'absent' }
     return "$($environmentKey.GetValueKind($Name))"
 }
 
+# Writes a value with its type; a $null text deletes it. [Claude, 2026-11-30]
 function Set-UserValue([string]$Name, $Text, $Kind) {
     if ($null -eq $Text) { $environmentKey.DeleteValue($Name, $false) }
     else { $environmentKey.SetValue($Name, $Text, [Microsoft.Win32.RegistryValueKind]$Kind) }
@@ -77,6 +79,7 @@ function New-FakeJdk([string]$Path, [string]$Version) {
     Set-Content -LiteralPath (Join-Path $Path 'release') -Value "JAVA_VERSION=`"$Version`"", 'JAVA_VENDOR="Smoke"', 'OS_ARCH="x86_64"'
 }
 
+# Checks that the link is a junction to Target and that Target's files are seen through it. [Claude, 2026-11-30]
 function Assert-Junction([string]$Link, [string]$Target) {
     $item = Get-Item -LiteralPath $Link -Force
     Assert-Equal "$Link is a junction" 'Junction' $item.LinkType
@@ -84,6 +87,7 @@ function Assert-Junction([string]$Link, [string]$Target) {
     Assert-Equal 'java.exe read through the junction' (Get-Content -LiteralPath (Join-Path $Target 'bin\java.exe')) (Get-Content -LiteralPath (Join-Path $Link 'bin\java.exe'))
 }
 
+# Fails if switching or removing the junction touched the JDK behind it. [Claude, 2026-11-30]
 function Assert-JdkIntact([string]$Path, [string]$Version) {
     Assert-Equal "$Path still has java.exe" "fake java $Version" (Get-Content -LiteralPath (Join-Path $Path 'bin\java.exe'))
     Assert-Equal "$Path still has its release file" $true (Test-Path -LiteralPath (Join-Path $Path 'release'))

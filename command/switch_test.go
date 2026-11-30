@@ -94,6 +94,7 @@ func setupSwitch(t *testing.T) *fakeLinkHelper {
 	return fake
 }
 
+// writeExecutable creates a placeholder program at path. [Claude, 2026-11-30]
 func writeExecutable(t *testing.T, path string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
@@ -102,6 +103,7 @@ func writeExecutable(t *testing.T, path string) {
 }
 
 // infoLogContext also records info messages, which contextWithLogBuffer drops.
+// [Claude, 2026-11-30]
 func infoLogContext() (context.Context, *bytes.Buffer) {
 	var logs bytes.Buffer
 	logger := log.New()
@@ -124,6 +126,7 @@ func runSwitch(t *testing.T, args ...string) (string, string, error) {
 	return out.String(), logs.String(), err
 }
 
+// mustSwitch is runSwitch for calls that have to succeed. [Claude, 2026-11-30]
 func mustSwitch(t *testing.T, args ...string) (string, string) {
 	t.Helper()
 	out, logs, err := runSwitch(t, args...)
@@ -133,6 +136,7 @@ func mustSwitch(t *testing.T, args ...string) (string, string) {
 	return out, logs
 }
 
+// testSwitchLink is the link path in the temporary JAVMS_HOME. [Claude, 2026-11-30]
 func testSwitchLink(t *testing.T) string {
 	t.Helper()
 	link, err := switchLinkPath()
@@ -142,7 +146,7 @@ func testSwitchLink(t *testing.T) string {
 	return link
 }
 
-// managedHome is the Java home of a managed test JDK.
+// managedHome is the Java home of a managed test JDK. [Claude, 2026-11-30]
 func managedHome(identifier string) string {
 	return filepath.FromSlash(discovery.ExpectedJDKDir(filepath.Join(cfg.Dir(), "jdk", identifier), runtime.GOOS))
 }
@@ -333,6 +337,7 @@ func TestFollowSwitchLink(t *testing.T) {
 }
 
 // shellEnvironment applies use records to env, as the shell wrappers do.
+// [Claude, 2026-11-30]
 func shellEnvironment(env, records []string) []string {
 	for _, record := range records {
 		fields := strings.Split(record, "\t")

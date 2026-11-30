@@ -161,6 +161,7 @@ func shellFollows(link string, env []string) bool {
 	return ok && samePath(home, link)
 }
 
+// hasUseOverride reports whether `javms use` is active in this shell. [Claude, 2026-11-30]
 func hasUseOverride(env []string) bool {
 	_, active := activeJavaHome(env)
 	return active
@@ -388,6 +389,7 @@ func switchTarget() (link, target string, ok bool) {
 	return link, target, true
 }
 
+// switchIsOn reports whether the link exists, dangling or not. [Claude, 2026-11-30]
 func switchIsOn() bool {
 	_, _, on := switchTarget()
 	return on
