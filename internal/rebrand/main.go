@@ -30,7 +30,7 @@ func renameText(text string) string {
 	for i := 0; i+4 <= len(text); i++ {
 		word := text[i : i+4]
 		if (word != "javm" && word != "JAVM") || !startsWord(text, i) ||
-			(i+4 < len(text) && isLetter(text[i+4])) || isUpstreamReference(text, i) {
+			continuesWord(text[i+4:]) || isUpstreamReference(text, i) {
 			continue
 		}
 		out.WriteString(text[done : i+4])
@@ -43,6 +43,12 @@ func renameText(text string) string {
 	}
 	out.WriteString(text[done:])
 	return out.String()
+}
+
+// continuesWord reports whether the letters after the word make it another one. The PowerShell
+// wrapper's variable is the exception, renamed like its siblings in the other shells. [Claude, 2026-11-30]
+func continuesWord(after string) bool {
+	return after != "" && isLetter(after[0]) && !strings.HasPrefix(after, "Executable")
 }
 
 // startsWord reports whether no letter precedes text[i]. The n, r or t of an escape such as "\njavm"

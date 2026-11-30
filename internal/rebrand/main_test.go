@@ -24,6 +24,7 @@ func TestRenameText(t *testing.T) {
 		"https://javm.dev/docs/":                  "https://javm.dev/docs/",
 		"shellscripts/javm.sh":                    "shellscripts/javm.sh",
 		"jabba openjdk JavmSource":                "jabba openjdk JavmSource",
+		"$javmExecutable":                         "$javmsExecutable",
 	} {
 		if got := renameText(input); got != want {
 			t.Errorf("renameText(%q) = %q, want %q", input, got, want)
