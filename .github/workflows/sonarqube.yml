@@ -1,0 +1,171 @@
+name: SonarQube
+
+# SonarQube Cloud analysis of the Go and Rust sources, with Go coverage from
+# Linux, Windows and macOS, a Clippy report and Rust coverage. Other settings
+# are in sonar-project.properties. [Claude, 2026-11-30]
+#
+# Authentication is secretless: the job gets a GitHub OIDC token and
+# SonarSource/sonarqube-auth-action exchanges it for a project-scoped token that
+# lasts 30 minutes. No SONAR_TOKEN is stored. This needs the repository bound to
+# the SonarQube Cloud project, "secretless analysis for GitHub Actions" enabled
+# in the organization, and Automatic Analysis off. [Claude, 2026-11-30]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: sonarqube-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Go leaves out files for other systems, so each OS reports its own coverage
+  # and SonarQube merges the reports. Without this, the *_windows.go files would
+  # have no coverage. [Claude, 2026-11-30]
+  go-coverage:
+    name: Go coverage (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, runner: ubuntu-26.04 }
+          - { name: windows, runner: windows-2025 }
+          - { name: darwin, runner: macos-15 }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.27.x'
+          cache: true
+
+      - name: Test with coverage
+        timeout-minutes: 12 # a limit for the suite itself, so a hang is named [Claude, 2026-11-30]
+        shell: bash
+        env:
+          REPORT: coverage-${{ matrix.name }}.out
+        run: go test -coverprofile="$REPORT" -covermode=atomic ./...
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: go-coverage-${{ matrix.name }}
+          path: coverage-${{ matrix.name }}.out
+          if-no-files-found: error
+          retention-days: 3
+
+  # Runs even when a coverage job failed, then fails itself: a skipped check
+  # counts as passed for branch protection. [Claude, 2026-11-30]
+  analysis:
+    name: analysis
+    needs: go-coverage
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write # the OIDC token that secretless analysis exchanges
+    steps:
+      # Fails rather than passes when there can be no quality-gate result. The
+      # fork test compares repository names, because head.repo.fork is true for
+      # every pull request here: this repository is itself a fork.
+      # [Claude, 2026-11-30]
+      - name: Check that the analysis can run
+        env:
+          COVERAGE_RESULT: ${{ needs.go-coverage.result }}
+          FOREIGN_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$FOREIGN_PR" = "true" ]; then
+            echo "::error::Pull requests from other repositories get no OIDC token, so SonarQube Cloud analysis cannot run. Review the pull request by hand."
+            exit 1
+          fi
+          if [ "$COVERAGE_RESULT" != "success" ]; then
+            echo "::error::A Go coverage job did not succeed ($COVERAGE_RESULT), so the analysis cannot run with complete coverage."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # Full history, so that new-code detection and blame work.
+          fetch-depth: 0
+
+      - name: Download Go coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: go-coverage-*
+          path: sonar-reports
+          merge-multiple: true
+
+      - name: Setup Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,llvm-tools-preview
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-llvm-cov
+
+      # Clippy runs for Linux and again for Windows, so that code under
+      # cfg(windows) is linted too. It only type-checks, so Linux can do it
+      # without a Windows linker (not tested before the first CI run). Paths stay
+      # Linux paths, which a report made on Windows would not have. sort -u drops
+      # findings both runs report. [Claude, 2026-11-30]
+      - name: Clippy reports
+        run: |
+          set -euo pipefail
+          for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+            cargo clippy --manifest-path rust/javms-link/Cargo.toml --locked --all-targets \
+              --target "$target" --message-format=json > "sonar-reports/clippy-$target.jsonl"
+          done
+          cat sonar-reports/clippy-*.jsonl | sort -u > sonar-reports/clippy-report.json
+
+      # Linux only: Rust lines that only Windows compiles get no coverage data.
+      # Merging a Windows report would mean rewriting its paths. [Claude, 2026-11-30]
+      - name: Rust coverage
+        timeout-minutes: 10
+        run: cargo llvm-cov --manifest-path rust/javms-link/Cargo.toml --locked --lcov --output-path sonar-reports/rust-lcov.info
+
+      # Only pull requests wait for the quality gate; the scan step then fails
+      # when the gate fails. [Claude, 2026-11-30]
+      - name: Quality gate arguments
+        id: gate
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if [ "$IS_PR" = "true" ]; then
+            echo "args=-Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Right before the scan, because the token lasts 30 minutes.
+      - name: SonarQube Cloud authentication (OIDC)
+        id: auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
+
+      - name: SonarQube Cloud scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ steps.auth.outputs.sonar-token }}
+        with:
+          args: >
+            -Dsonar.organization=${{ steps.auth.outputs.organization }}
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
+            ${{ steps.gate.outputs.args }}
