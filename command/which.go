@@ -1,51 +1,53 @@
 package command
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"runtime"
 
-	"github.com/felipebz/javm/cfg"
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 )
 
 func NewWhichCommand() *cobra.Command {
 	var whichHome bool
 	cmd := &cobra.Command{
-		Use:   "which [version]",
-		Short: "Display path to installed JDK",
+		Use:   "which [selector]",
+		Short: "Print the path of a JDK",
+		Args:  UsageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var ver string
 			if len(args) == 0 {
-				ver = cfg.ReadJavaVersion()
-				if ver == "" {
-					return pflag.ErrHelp
+				selector, err := javaVersionSelector()
+				if err != nil {
+					return UsageError(err)
 				}
+				ver = selector
 			} else {
 				ver = args[0]
 			}
-			dir, _ := Which(ver, whichHome)
+			dir, err := WhichContext(cmd.Context(), ver, whichHome)
+			if err != nil {
+				return err
+			}
 			if dir != "" {
-				fmt.Fprintln(cmd.OutOrStdout(), dir)
+				if _, err := fmt.Fprintln(cmd.OutOrStdout(), sanitizeTerminalText(dir)); err != nil {
+					return fmt.Errorf("write JDK path: %w", err)
+				}
 			}
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&whichHome, "home", false, "Account for platform differences so that value could be used as JAVA_HOME (e.g. append \"/Contents/Home\" on macOS)")
+	cmd.Flags().BoolVar(&whichHome, "home", false, "print a path usable as JAVA_HOME (adds /Contents/Home on macOS)")
 	return cmd
 }
 
 func Which(selector string, home bool) (string, error) {
-	aliasValue := getAlias(selector)
-	if aliasValue != "" {
-		selector = aliasValue
-	}
-	jdks, err := Ls(false)
-	if err != nil {
-		return "", err
-	}
-	jdk, err := FindBestMatchJDK(jdks, selector)
+	return WhichContext(context.Background(), selector, home)
+}
+
+func WhichContext(ctx context.Context, selector string, home bool) (string, error) {
+	jdk, err := resolveJDKContext(ctx, selector)
 	if err != nil {
 		return "", err
 	}

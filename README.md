@@ -10,193 +10,215 @@ Fork of [javm](https://github.com/felipebz/javm) that changes Enviroment Variabl
 
 <p align="center">
   <a href="https://github.com/felipebz/javm/releases"><img src="https://img.shields.io/github/v/release/felipebz/javm" alt="GitHub release"></a>
+  <a href="https://github.com/felipebz/javm/actions/workflows/build.yml"><img src="https://github.com/felipebz/javm/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://sonarqube.felipebz.com/summary/new_code?id=javm"><img src="https://sonarqube.felipebz.com/api/project_badges/measure?project=javm&metric=alert_status" alt="Quality Gate Status"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/felipebz/javm"><img src="https://api.scorecard.dev/projects/github.com/felipebz/javm/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://javm.dev/docs/"><img src="https://img.shields.io/badge/docs-javm.dev-orange" alt="Documentation"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
-  <a href="README.md"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue" alt="Platform"></a>
 </p>
 
-**javm** is a fast, cross‑platform Java version manager (fork of [jabba](https://github.com/shyiko/jabba)) focused on a frictionless install 
-and switch workflow for JDKs on Linux, macOS and Windows.
+**javm** is a Java version manager for Linux, macOS, and Windows. It installs JDKs from distributions such as Temurin,
+Zulu, Corretto, and GraalVM, finds the JDKs already on your machine, and selects the one a project asks for in
+`.java-version`, without changing your system Java. It is a single static binary with no JVM required, and a
+maintained fork of [jabba](https://github.com/shyiko/jabba).
+
+**Documentation: [javm.dev](https://javm.dev/docs/)**
 
 <p align="center">
-  <img src="assets/demo.gif" alt="javm demonstration" width="1200">
+  <img src="assets/demo.gif" alt="javm installing the JDK from .java-version and running java with it" width="1200">
 </p>
 
 ## Features
 
-- Install & switch between multiple JDK distributions (Zulu, OpenJDK, GraalVM, Temurin, etc.) using semver ranges
-- Per‑project JDK via `.java-version`
-- Remote discovery (DiscoAPI integration) + custom URLs
-- Supports semantic version ranges (`1.8.x`, `~17.0.2`, `>=21 <22`)
-- Clean removal (`uninstall`, `deactivate`) without touching system JDK
-- Static Go binary: fast cold start and no additional dependency
+- Install JDKs from any distribution listed by the Foojay Disco API, selected by version or range
+  (`21`, `~17.0.2`, `^17.0.1`, `>=21 <22`, `17 - 21`, `17 || 21`)
+- Per-project JDK via `.java-version`
+- Run a single command with a JDK (`javm exec`), or switch the current shell (`javm use`)
+- Native on Windows (PowerShell, Command Prompt), Linux, and macOS (Bash, Zsh, Fish, Nushell); no WSL or Git Bash
+- Reuse JDKs installed by the system, IntelliJ IDEA, Gradle, or jabba
+- Keep installed JDKs up to date with `javm update`
+- Stable exit codes for scripts and CI
+- Prebuilt binaries for Linux, macOS, and Windows on amd64 and arm64
+
+## Quick start
+
+```bash
+curl -fsSL https://javm.dev/install.sh | bash    # Windows PowerShell: irm https://javm.dev/install.ps1 | iex
+javm install temurin@25
+javm exec --jdk temurin@25 java --version
+```
+
+`javm exec` works without any shell setup. Add the [shell integration](#shell-setup) when you also want
+`javm use` to switch `java` and `JAVA_HOME` in the current shell.
 
 ## Installation
 
-You can install `javm` using the provided install scripts. They automatically detect your platform and architecture, and support different release channels:
-
-- `latest`: install from the latest GitHub Release (default)
-- `nightly`: install the most recent development build
-- Specific version: e.g. `v0.1.0`
-
 ### Linux and macOS
-
-By default, installs the latest release to `~/.javm`.
-
-To install the latest release:
 
 ```bash
 curl -fsSL https://javm.dev/install.sh | bash
 ```
 
-To install a specific version or channel:
+The installer places the binary at `$HOME/.local/bin/javm` and does not edit shell profiles. If `javm --version`
+reports `command not found`, add that directory to `PATH`:
 
 ```bash
-curl -fsSL https://javm.dev/install.sh | bash -s nightly
-curl -fsSL https://javm.dev/install.sh | bash -s v0.1.0
+export PATH="$HOME/.local/bin:$PATH"   # add this line to your shell profile to make it permanent
 ```
 
 ### Windows
-
-By default, installs the latest release to `%LOCALAPPDATA%\Programs\javm`.
-
-To install the latest release:
 
 ```powershell
 irm https://javm.dev/install.ps1 | iex
 ```
 
-To install a specific version or channel:
+The installer places `javm.exe` in `%LOCALAPPDATA%\Programs\javm` and adds that directory to the user `PATH`.
 
-```powershell
-iex "& { $(irm https://javm.dev/install.ps1) } nightly"
-iex "& { $(irm https://javm.dev/install.ps1) } v0.1.0"
-```
+### Versions, verification, and removal
 
-## Shell Setup
+<!-- x-release-please-start-version -->
+Both installers accept `nightly` or a release tag such as `v1.0.1`, always verify the SHA-256 checksum, and can
+optionally verify build provenance with `JAVM_VERIFY_ATTESTATION=1`. See the
+[installation guide](https://javm.dev/docs/install/) for these options, upgrades, and
+[uninstalling javm](https://javm.dev/docs/install/#uninstall-javm), and [ATTESTATION.md](ATTESTATION.md) for the
+trust model.
+<!-- x-release-please-end -->
 
-To enable javm in your shell, you need to evaluate the output of `javm init <shell>`.
+## Shell setup
 
-### Bash
+Shell integration is optional: only `javm use` and `javm deactivate` need it to change the current shell. Add the
+line for your shell to its profile and restart the shell:
 
-Add this to your `~/.bashrc` or ~/.zshrc:
+| Shell | Profile | Line |
+| --- | --- | --- |
+| Bash | `~/.bashrc` | `eval "$(javm init bash)"` |
+| Zsh | `~/.zshrc` | `eval "$(javm init zsh)"` |
+| Fish | `~/.config/fish/config.fish` | `javm init fish \| source` |
+| PowerShell | `$PROFILE` | `iex "$(javm init pwsh)"` |
 
-```bash
-eval "$(javm init bash)"
-```
-
-### Zsh
-
-Add this to your `~/.zshrc`:
-
-```zsh
-eval "$(javm init zsh)"
-```
-
-### Fish
-
-Add this to your `~/.config/fish/config.fish`:
-
-```fish
-javm init fish | source
-```
-
-### PowerShell
-
-Add this to your profile file:
-
-```powershell
-iex "$(javm init pwsh)" 
-```
-
-> [!TIP]
-> To check the path to your PowerShell profile file, run:
-> ```powershell
-> echo $PROFILE
-> ```
-
-### Nushell
-
-Generate the script file using `javm init nu`:
-
-```nushell
-javm init nu | save -f ~/.local/share/javm/javm.nu
-```
-
-Add this to your `config.nu` (you can find it by running `$nu.config-path`):
-
-```nushell
-source ~/.local/share/javm/javm.nu
-```
-
-## Post Setup
-
-After editing your profile or config, restart your shell or reload your profile to apply the changes.
+Nushell and Command Prompt use a generated script or wrapper; see
+[Shell setup](https://javm.dev/docs/install/#shell-setup).
 
 ## Usage
 
-### Listing / Searching
+### Pick a JDK per project
 
 ```sh
-javm ls-remote                      # list all available JDKs
-javm ls-remote zulu@~1.8.60         # narrow by distribution & semver range
-javm ls-remote "*@>=1.6.45 <1.9" --latest=minor  # show only latest minors
+echo 21 > .java-version
+javm install                 # installs the version from .java-version
+javm exec mvn verify         # runs the build with that JDK
+javm use                     # or switch the current shell to it
 ```
 
-### Installing
+javm does not switch automatically when you change directories.
+
+### Find and install JDKs
 
 ```sh
-javm install zulu@1.8               # Zulu OpenJDK 8 (latest matching)
-javm install zulu@~1.8.144          # same as zulu@>=1.8.144 <1.9.0
-javm install temurin@17             # Temurin 17 LTS
-javm install graalvm@21             # GraalVM
-javm install openjdk@21             # Upstream OpenJDK
+javm ls-remote                                 # latest Temurin build per major version (default distribution)
+javm ls-remote zulu                            # every Zulu version
+javm ls-remote "zulu@>=8 <9"                   # filter by distribution and range
+javm ls-remote all@21                          # every distribution
+javm install temurin@21
+javm install zulu@8
+javm install corretto@~21.0.2
 ```
 
-### Using / Switching
+With `ls-remote`, name the distribution in the selector, as with `install`. Java 8 and older use modern version numbers:
+write `8` or `8.0.400`, not `1.8`.
+
+### Run a command with a JDK
 
 ```sh
-javm ls                              # list installed
-javm use zulu@1.8
-javm use temurin@17
-javm deactivate                      # restore previous JAVA_HOME / PATH
+javm exec mvn test                         # JDK from .java-version
+javm exec --jdk 21 java --version
+javm exec --jdk temurin@21 mvn verify
 ```
 
-### Per‑Project Version (`.java-version`)
+Only the child process gets the selected `JAVA_HOME` and `PATH`; the current shell is unchanged.
 
-Create a `.java-version` in your project root:
-
-```
-17
-```
-
-Then:
+### Switch the current shell
 
 ```sh
-javm use   # picks version from .java-version
+javm use temurin@21
+javm current                 # show the JDK active in this shell
+javm deactivate              # restore the previous JAVA_HOME and PATH
+javm default temurin@21      # JDK for new shells
 ```
 
-### Aliases
+### Manage installed JDKs
 
 ```sh
-javm alias default 17       # sets default JDK for new shells
-javm alias list
+javm ls                      # JDKs on this machine, with the selectors that pick them
+javm ls --details            # include source, vendor, architecture, and path
+javm update                  # update every installed distribution@feature line
+javm update --dry-run        # list available updates without installing
+javm uninstall zulu@8
+javm link /path/to/jdk                 # register a JDK installed outside javm as system@<version>
+javm alias project temurin@21          # name a selector; use it with javm use project
 ```
 
-### Linking Existing System JDK
+See the [CLI reference](https://javm.dev/docs/reference/) for every command, flag, selector, configuration key, and
+[exit code](https://javm.dev/docs/reference/#exit-codes), and the
+[troubleshooting guide](https://javm.dev/docs/how-to/troubleshooting/) when something does not work.
 
-```sh
-javm link system@1.8.72 /Library/Java/JavaVirtualMachines/jdk1.8.0_72.jdk
+### Use in CI
+
+On Linux and macOS runners, install a pinned javm release, install the JDK from `.java-version`, and run the build
+through `javm exec`:
+
+<!-- x-release-please-start-version -->
+```yaml
+- run: |
+    curl -fsSL https://javm.dev/install.sh | bash -s v1.0.1
+    echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+- run: javm install
+- run: javm exec mvn verify
+```
+<!-- x-release-please-end -->
+
+Windows runners and other CI systems: see [Use javm in CI](https://javm.dev/docs/how-to/use-javm-in-ci/).
+
+## Coming from jabba
+
+javm started as a fork of jabba. It discovers JDKs installed by jabba, so `javm ls` and `javm use` can select them
+without reinstalling, and `javm use` leaves jabba's `PATH` entries untouched. javm keeps its own data in `JAVM_HOME`
+and reads `.java-version` instead of `.jabbarc`. See [Migrate from jabba](https://javm.dev/docs/how-to/migrate-from-jabba/).
+
+## Data location
+
+javm stores managed JDKs, configuration, and caches in `JAVM_HOME`: `~/.local/share/javm` (or
+`$XDG_DATA_HOME/javm`) on Linux, `~/Library/Application Support/javm` on macOS, and `%LOCALAPPDATA%\javm` on Windows.
+Set the `JAVM_HOME` environment variable to use another directory.
+
+## Coding agents
+
+javm includes an agent skill for coding agents that need to run Java tools with a predictable JDK:
+
+```bash
+npx skills add felipebz/javm --skill javm -g
 ```
 
-### Uninstall
+The skill teaches agents to prefer `javm exec` for builds, tests and other non-interactive Java commands.
 
-```sh
-javm uninstall zulu@1.8
-```
+## FAQ
+
+**Does javm change my system Java?**\
+No. `javm use` changes `PATH` and `JAVA_HOME` only in the current shell, and `javm exec` only for the command it runs.
+javm never edits system alternatives, the Windows registry, or shell profiles.
+
+**How do I go back to the system JDK?**\
+Run `javm deactivate`, or open a new shell if no default is set with `javm default`.
+
+**How is javm different from SDKMAN, jEnv, or mise?**\
+javm is a single native binary that runs in PowerShell and Command Prompt as well as Unix shells, without WSL or
+Git Bash. Unlike jEnv, it downloads JDKs itself; unlike general-purpose tool managers, it focuses on JDKs, with Java
+version ranges, discovery of existing JDKs, and `javm exec` for builds. See the
+[comparison](https://javm.dev/docs/comparison/).
 
 ## Development
 
-Prerequisite: Go **1.25.x**
+Prerequisite: Go **1.27**
 
 ```sh
 git clone https://github.com/felipebz/javm
@@ -206,19 +228,10 @@ go build -o javm .
 ./javm --help
 ```
 
-## FAQ
-
-**Q: Does it override my system Java?**\
-No. `javm use` adjusts your shell `PATH` and `JAVA_HOME` *in that session*.
-
-**Q: How do I revert to the system JDK?**\
-Run `javm deactivate` or open a new shell (if no default alias points elsewhere).
-
-**Q: Can I pin a project JDK?**\
-Yes: Create a `.java-version` with the JDK version then `javm use` inside that directory.
-
-**Q: Why not install “globally”?**\
-Global changes (e.g. system alternatives, registry edits) vary by OS and often require sudo/admin; javm keeps things user‑scoped and portable.
+Report bugs and request features in [GitHub Issues](https://github.com/felipebz/javm/issues). Pull requests are
+welcome; [CONTRIBUTING.md](CONTRIBUTING.md) describes the process and what a change needs (tests, `gofmt`,
+Conventional Commits). Release notes are in [CHANGELOG.md](CHANGELOG.md); report vulnerabilities privately as described
+in [SECURITY.md](SECURITY.md).
 
 ## License
 

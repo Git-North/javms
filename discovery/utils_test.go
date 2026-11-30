@@ -1,9 +1,13 @@
 package discovery
 
 import (
+	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path"
+	"runtime"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -50,6 +54,77 @@ func TestScanLocationsForJDKs_IgnoresMissingLocations(t *testing.T) {
 	}
 	if len(jdks) != 0 {
 		t.Fatalf("expected 0 JDKs, got %d", len(jdks))
+	}
+}
+
+func TestScanLocationsForJDKsWarnsAboutInvalidCandidateAndKeepsValidJDKs(t *testing.T) {
+	vfs := fstest.MapFS{}
+	validJDK := createFakeJDK(t, vfs, ".", "valid-jdk")
+	createFakeJDKWithVendor(t, vfs, ".", "broken-jdk", "21", "")
+	runnerErr := errors.New("java metadata unavailable")
+
+	jdks, err := ScanLocationsForJDKs("", vfs, fakeRunner{err: runnerErr}, []string{"."}, "testsource")
+	if len(jdks) != 1 || jdks[0].Path != validJDK {
+		t.Fatalf("JDKs = %#v, want only %q", jdks, validJDK)
+	}
+	if !errors.Is(err, runnerErr) {
+		t.Fatalf("error = %v, want wrapped runner error", err)
+	}
+	var warning *DiscoveryWarning
+	if !errors.As(err, &warning) {
+		t.Fatalf("error = %T, want DiscoveryWarning", err)
+	}
+	if warning.Source != "testsource" || warning.Path != "broken-jdk" {
+		t.Fatalf("warning = %#v, want source testsource and path broken-jdk", warning)
+	}
+}
+
+func TestScanLocationsForJDKsWarnsAboutWalkErrors(t *testing.T) {
+	walkErr := errors.New("directory not readable")
+	vfs := readDirErrorFS{
+		FS:  fstest.MapFS{".": {Mode: fs.ModeDir | 0o755}},
+		err: walkErr,
+	}
+
+	jdks, err := ScanLocationsForJDKs("", vfs, fakeRunner{}, []string{"."}, "testsource")
+	if len(jdks) != 0 {
+		t.Fatalf("JDKs = %#v, want none", jdks)
+	}
+	if !errors.Is(err, walkErr) {
+		t.Fatalf("error = %v, want wrapped walk error", err)
+	}
+	var warning *DiscoveryWarning
+	if !errors.As(err, &warning) {
+		t.Fatalf("error = %T, want DiscoveryWarning", err)
+	}
+	if warning.Source != "testsource" || warning.Location != "." || warning.Path != "." {
+		t.Fatalf("warning = %#v, want source and root path", warning)
+	}
+}
+
+type readDirErrorFS struct {
+	fs.FS
+	err error
+}
+
+func (f readDirErrorFS) ReadDir(string) ([]fs.DirEntry, error) {
+	return nil, f.err
+}
+
+func TestValidateJDKExplainsMissingJavaVersion(t *testing.T) {
+	vfs := fstest.MapFS{
+		ExpectedJavaPath("jdk", runtime.GOOS):                     {Data: []byte("java"), Mode: 0o755},
+		path.Join(ExpectedJDKDir("jdk", runtime.GOOS), "release"): {Data: []byte("JAVA_VERSION=\"21.0.4\"\n")},
+	}
+	_, ok, err := ValidateJDK(vfs, fakeRunner{}, "", "jdk", "javm")
+	if ok || err == nil {
+		t.Fatalf("ValidateJDK() = %v, %v, want an error", ok, err)
+	}
+	if strings.Contains(err.Error(), "failed to extract metadata: failed to extract metadata") {
+		t.Fatalf("error repeats itself: %q", err)
+	}
+	if !strings.Contains(err.Error(), "printed no java.version") {
+		t.Fatalf("error %q does not say what went wrong", err)
 	}
 }
 
@@ -271,6 +346,22 @@ os.arch=x64`
 	}
 	if got := metadata["architecture"]; got != "x64" {
 		t.Errorf("architecture = %v, want x64", got)
+	}
+}
+
+func TestExtractMetadataFromJavaVersionContextCancelsRunner(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	runner := blockingRunner{started: make(chan struct{})}
+	done := make(chan error, 1)
+	go func() {
+		_, err := ExtractMetadataFromJavaVersionContext(ctx, runner, "java")
+		done <- err
+	}()
+
+	<-runner.started
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
 	}
 }
 

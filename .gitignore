@@ -1,6 +1,7 @@
-javm
+/javm
 coverage.html
 dist/
 .tmp
 .idea
 *.out
+node_modules/
