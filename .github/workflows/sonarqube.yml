@@ -52,6 +52,7 @@ jobs:
           cache: true
 
       - name: Test with coverage
+        timeout-minutes: 12 # a limit for the suite itself, so a hang is named [Claude, 2026-11-30]
         shell: bash
         env:
           REPORT: coverage-${{ matrix.name }}.out
@@ -138,6 +139,7 @@ jobs:
       # Linux only: Rust lines that only Windows compiles get no coverage data.
       # Merging a Windows report would mean rewriting its paths. [Claude, 2026-11-30]
       - name: Rust coverage
+        timeout-minutes: 10
         run: cargo llvm-cov --manifest-path rust/javms-link/Cargo.toml --locked --lcov --output-path sonar-reports/rust-lcov.info
 
       # Only pull requests wait for the quality gate; the scan step then fails
