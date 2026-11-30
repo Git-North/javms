@@ -34,7 +34,7 @@ func NewDefaultCommand() *cobra.Command {
 			jdk, err := resolveJDKContext(cmd.Context(), ver)
 			if err != nil {
 				if errors.Is(err, ErrNotFound) {
-					return NotFoundError(fmt.Errorf("no installed JDK matches %q; install it first with 'javm install %s'",
+					return NotFoundError(fmt.Errorf("no installed JDK matches %q; install it first with 'javms install %s'",
 						sanitizeTerminalText(ver), sanitizeTerminalText(ver)))
 				}
 				return err
@@ -55,11 +55,11 @@ func NewDefaultCommand() *cobra.Command {
 }
 
 // printDefault writes the stored default selector without resolving it, so
-// it needs neither discovery nor a writable JAVM_HOME.
+// it needs neither discovery nor a writable JAVMS_HOME.
 func printDefault(cmd *cobra.Command) error {
 	selector, err := effectiveDefaultVersion(func(err error) { warnOnce(cmd.Context(), err) })
 	if errors.Is(err, fs.ErrNotExist) {
-		return NotFoundError(errors.New("no default JDK is set; set one with 'javm default <selector>'"))
+		return NotFoundError(errors.New("no default JDK is set; set one with 'javms default <selector>'"))
 	}
 	if err != nil {
 		return err
@@ -81,12 +81,12 @@ func effectiveDefaultVersion(warn func(error)) (string, error) {
 	case !hasLegacy:
 		return selector, err
 	case !errors.Is(err, fs.ErrNotExist):
-		warn(errors.New("ignoring legacy default.alias because default-version is set; remove it with 'javm unalias default'"))
+		warn(errors.New("ignoring legacy default.alias because default-version is set; remove it with 'javms unalias default'"))
 		return selector, err
 	case legacyErr != nil:
 		return "", legacyErr
 	}
-	warn(errors.New("using legacy default.alias as the default; run 'javm default <selector>' to migrate"))
+	warn(errors.New("using legacy default.alias as the default; run 'javms default <selector>' to migrate"))
 	return legacy, validateDefaultSelector(legacy)
 }
 

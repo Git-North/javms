@@ -71,7 +71,7 @@ func TestLsDetailsRendersHostileMetadataInert(t *testing.T) {
 	mockLsResult = []discovery.JDK{{
 		Identifier:   "temurin@21.0.1",
 		Version:      "21.0.1",
-		Source:       "javm",
+		Source:       "javms",
 		Vendor:       hostileTerminalPayload,
 		Architecture: "x64\x1b[2J",
 		Path:         "/jdks/\x1b]0;pwned\x07temurin@21.0.1",
@@ -108,7 +108,7 @@ func TestWhichRendersHostileJDKPathInert(t *testing.T) {
 	mockLsResult = []discovery.JDK{{
 		Identifier:   "temurin@21.0.1",
 		Version:      "21.0.1",
-		Source:       "javm",
+		Source:       "javms",
 		Vendor:       "Eclipse Adoptium",
 		Architecture: "x64",
 		Path:         "/jdks/\x1b]52;c;cHduZWQ=\x07temurin@21.0.1",
@@ -136,8 +136,8 @@ func TestCurrentRendersHostileJDKNameInert(t *testing.T) {
 	home := isolateCurrentEnvironment(t)
 	root := filepath.Join(home, "jdk", "temurin@21.0.1")
 	makeFakeJDK(t, root, false)
-	mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.1\x1b[31mINJECTED", Source: "javm", Path: root}}
-	t.Setenv("JAVM_ACTIVE_JAVA_HOME", root)
+	mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.1\x1b[31mINJECTED", Source: "javms", Path: root}}
+	t.Setenv("JAVMS_ACTIVE_JAVA_HOME", root)
 
 	got, err := runCurrent(t)
 	if err != nil {

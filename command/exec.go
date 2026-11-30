@@ -25,9 +25,9 @@ func NewExecCommand() *cobra.Command {
 			"Native executables run directly; Windows .cmd and .bat wrappers use the system command interpreter.\n" +
 			"Use --jdk <selector> or --jdk=<selector> to select a JDK explicitly; otherwise the selector is read\n" +
 			"from the nearest .java-version in the current directory or its parents.\n" +
-			"javm options end at the first argument that is not one of them, or at --; everything after the\n" +
-			"command goes to it unchanged. javm exits with the command's exit status (128+n if a signal ends it).\n" +
-			"JAVA_HOME and PATH are changed only for the child process; javm init is not required.",
+			"javms options end at the first argument that is not one of them, or at --; everything after the\n" +
+			"command goes to it unchanged. javms exits with the command's exit status (128+n if a signal ends it).\n" +
+			"JAVA_HOME and PATH are changed only for the child process; javms init is not required.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			parsed, err := parseExecArgs(args)
 			if err != nil {
@@ -47,10 +47,10 @@ func NewExecCommand() *cobra.Command {
 			}
 			return err
 		},
-		Example: "  javm exec java --version\n" +
-			"  javm exec ./gradlew test\n" +
-			"  javm exec --jdk 21 java --version\n" +
-			"  javm exec --jdk=temurin@21 -- mvn test",
+		Example: "  javms exec java --version\n" +
+			"  javms exec ./gradlew test\n" +
+			"  javms exec --jdk 21 java --version\n" +
+			"  javms exec --jdk=temurin@21 -- mvn test",
 	}
 }
 
@@ -73,7 +73,7 @@ func execSelectorHint(command []string) string {
 	if len(rest) > 0 && rest[0] == "--" {
 		rest = rest[1:]
 	}
-	suggestion := []string{"javm", "exec", "--jdk", shellWord(sanitizeTerminalText(word)), "--"}
+	suggestion := []string{"javms", "exec", "--jdk", shellWord(sanitizeTerminalText(word)), "--"}
 	if len(rest) == 0 {
 		suggestion = append(suggestion, "<command>")
 	}
@@ -86,7 +86,7 @@ func execSelectorHint(command []string) string {
 // parseExecArgs reads javm options up to the first other argument or "--";
 // the rest is the command and its arguments, passed through unchanged.
 func parseExecArgs(args []string) (execArgs, error) {
-	const usage = "usage: javm exec [--jdk <selector>] [--] <command> [args...]"
+	const usage = "usage: javms exec [--jdk <selector>] [--] <command> [args...]"
 	var parsed execArgs
 	i := 0
 options:

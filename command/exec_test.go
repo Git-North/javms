@@ -64,9 +64,9 @@ func TestParseExecArgsReportsUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "no command", args: nil, want: "no command specified; usage: javm exec [--jdk <selector>] [--] <command> [args...]"},
-		{name: "jdk without selector", args: []string{"--jdk"}, want: "--jdk requires a selector; usage: javm exec [--jdk <selector>] [--] <command> [args...]"},
-		{name: "jdk without command", args: []string{"--jdk", "21"}, want: "no command specified; usage: javm exec [--jdk <selector>] [--] <command> [args...]"},
+		{name: "no command", args: nil, want: "no command specified; usage: javms exec [--jdk <selector>] [--] <command> [args...]"},
+		{name: "jdk without selector", args: []string{"--jdk"}, want: "--jdk requires a selector; usage: javms exec [--jdk <selector>] [--] <command> [args...]"},
+		{name: "jdk without command", args: []string{"--jdk", "21"}, want: "no command specified; usage: javms exec [--jdk <selector>] [--] <command> [args...]"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -115,7 +115,7 @@ func TestExecHelpWorksWithDisabledFlagParsing(t *testing.T) {
 
 func TestResolveJDKContextSupportsSelectorAndAlias(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	cleanup := setupMockLs()
 	defer cleanup()
 
@@ -123,7 +123,7 @@ func TestResolveJDKContextSupportsSelectorAndAlias(t *testing.T) {
 	mockLsResult = []discovery.JDK{{
 		Identifier: "temurin@21.0.1",
 		Version:    "21.0.1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       selectedPath,
 	}}
 
@@ -149,13 +149,13 @@ func TestResolveJDKContextSupportsSelectorAndAlias(t *testing.T) {
 
 func TestExecResolutionErrorsAreClassified(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	cleanup := setupMockLs()
 	defer cleanup()
 	mockLsResult = []discovery.JDK{{
 		Identifier: "system@21.0.1",
 		Version:    "21.0.1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       filepath.Join(home, "jdk", "system@21.0.1"),
 	}}
 
@@ -170,7 +170,7 @@ func TestExecResolutionErrorsAreClassified(t *testing.T) {
 func TestExecUsesJavaVersionWhenSelectorIsOmitted(t *testing.T) {
 	home := t.TempDir()
 	workspace := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	if err := os.WriteFile(filepath.Join(workspace, ".java-version"), []byte("system@21\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestExecUsesJavaVersionWhenSelectorIsOmitted(t *testing.T) {
 	mockLsResult = []discovery.JDK{{
 		Identifier: "system@21.0.1",
 		Version:    "21.0.1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       filepath.Join(home, "jdk", "system@21.0.1"),
 	}}
 
@@ -211,7 +211,7 @@ func TestBuildJDKEnvironmentDoesNotMutateParent(t *testing.T) {
 	oldManaged := filepath.Join(home, "jdk", "old", "bin")
 	oldPath := strings.Join([]string{oldManaged, "/outside/bin"}, string(os.PathListSeparator))
 	selectedPath := filepath.Join(home, "jdk", "new")
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", oldPath)
 	t.Setenv("JAVA_HOME", "/parent/java")
 
@@ -240,7 +240,7 @@ func TestBuildJDKEnvironmentDoesNotCreateCurrentDirectoryEntry(t *testing.T) {
 	home := t.TempDir()
 	oldManaged := filepath.Join(home, "jdk", "old", "bin")
 	selectedPath := filepath.Join(home, "jdk", "new")
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 
 	selected, err := buildJDKEnvironment(selectedPath, []string{"PATH=" + oldManaged})
 	if err != nil {
@@ -320,16 +320,16 @@ func TestExecFindsExecutableUsingChildPathAndPreservesInvocation(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chdir(oldWD) })
 
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", wrongBin)
 	t.Setenv("JAVA_HOME", "/parent/java")
-	t.Setenv("JAVM_TEST_EXIT", "")
+	t.Setenv("JAVMS_TEST_EXIT", "")
 	cleanup := setupMockLs()
 	defer cleanup()
 	mockLsResult = []discovery.JDK{{
 		Identifier: "temurin@21.0.1",
 		Version:    "21.0.1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       selectedRoot,
 	}}
 
@@ -377,12 +377,12 @@ func TestExecPropagatesChildExitCode(t *testing.T) {
 	probe := filepath.Join(bin, executableName("probe"))
 	buildExecHelper(t, probe, "selected")
 
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", bin)
-	t.Setenv("JAVM_TEST_EXIT", "7")
+	t.Setenv("JAVMS_TEST_EXIT", "7")
 	cleanup := setupMockLs()
 	defer cleanup()
-	mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.1", Version: "21.0.1", Source: "javm", Path: root}}
+	mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.1", Version: "21.0.1", Source: "javms", Path: root}}
 
 	cmd := NewExecCommand()
 	cmd.SetOut(&bytes.Buffer{})
@@ -403,11 +403,11 @@ func TestExecReportsMissingChildCommand(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(jdkHomeForTest(root), "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", filepath.Join(jdkHomeForTest(root), "bin"))
 	cleanup := setupMockLs()
 	defer cleanup()
-	mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.1", Version: "21.0.1", Source: "javm", Path: root}}
+	mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.1", Version: "21.0.1", Source: "javms", Path: root}}
 
 	cmd := NewExecCommand()
 	cmd.SetArgs([]string{"--jdk", "21", "definitely-not-installed"})
@@ -419,14 +419,14 @@ func TestExecReportsMissingChildCommand(t *testing.T) {
 
 func TestExecReportsInaccessibleSelectedJDK(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	t.Setenv("PATH", "")
 	cleanup := setupMockLs()
 	defer cleanup()
 	mockLsResult = []discovery.JDK{{
 		Identifier: "system@21.0.1",
 		Version:    "21.0.1",
-		Source:     "javm",
+		Source:     "javms",
 		Path:       filepath.Join(home, "external-jdk-that-was-removed"),
 	}}
 

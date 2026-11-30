@@ -35,21 +35,21 @@ func resolveJDKContext(ctx context.Context, selector string) (discovery.JDK, err
 
 func warnIfAliasHidesSelector(ctx context.Context, selector string) {
 	if getAlias(selector) != "" && aliasNameIsSelector(selector) {
-		warnOnce(ctx, fmt.Errorf("alias %q hides the version selector %s; rename it with 'javm alias <new-name> <selector>' and 'javm unalias %s'",
+		warnOnce(ctx, fmt.Errorf("alias %q hides the version selector %s; rename it with 'javms alias <new-name> <selector>' and 'javms unalias %s'",
 			selector, sanitizeTerminalText(selector), sanitizeTerminalText(selector)))
 	}
 }
 
 const (
-	javaHomeBeforeJavmKey = "JAVA_HOME_BEFORE_JAVM"
+	javaHomeBeforeJavmKey = "JAVA_HOME_BEFORE_JAVMS"
 	// activeJavaHomeKey holds the exact JAVA_HOME javm set; it is never empty
 	// while set, so it survives shells that drop empty variables.
-	activeJavaHomeKey = "JAVM_ACTIVE_JAVA_HOME"
+	activeJavaHomeKey = "JAVMS_ACTIVE_JAVA_HOME"
 )
 
 // activeJavaHome reports whether javm activated the current shell and the
 // JAVA_HOME it set. Shells activated by an older javm only carry
-// JAVA_HOME_BEFORE_JAVM; their current JAVA_HOME is the active one.
+// JAVA_HOME_BEFORE_JAVMS; their current JAVA_HOME is the active one.
 func activeJavaHome(env []string) (string, bool) {
 	if value, ok := lookupEnvironmentValue(env, activeJavaHomeKey); ok && value != "" {
 		return value, true
@@ -100,7 +100,7 @@ func stripManagedJDKPaths(pathValue string) string {
 }
 
 // stripManagedJDKPathsWithPresence removes the PATH entries javm added: every
-// entry under JAVM_HOME/jdk and, when activeJavaHome is set, the first entry
+// entry under JAVMS_HOME/jdk and, when activeJavaHome is set, the first entry
 // equal to its bin. Only the first one goes, because javm prepends its entry
 // and a later identical entry belongs to the user. Empty entries are kept.
 func stripManagedJDKPathsWithPresence(pathValue, activeJavaHome string) (string, bool) {

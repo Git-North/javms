@@ -20,11 +20,11 @@ import (
 
 func TestRootExecMapsChildSignalTo128PlusN(t *testing.T) {
 	probe := createRootExecFixture(t)
-	t.Setenv("JAVM_TEST_KILL_SELF", "1")
+	t.Setenv("JAVMS_TEST_KILL_SELF", "1")
 
 	_, stderr, code := executeRoot(t, "exec", "--jdk", "21", filepath.Base(probe))
 	if code != 128+int(syscall.SIGTERM) || stderr != "" {
-		t.Fatalf("exit %d, stderr %q, want %d and nothing from javm", code, stderr, 128+int(syscall.SIGTERM))
+		t.Fatalf("exit %d, stderr %q, want %d and nothing from javms", code, stderr, 128+int(syscall.SIGTERM))
 	}
 }
 
@@ -33,7 +33,7 @@ func TestRootExecMapsChildSignalTo128PlusN(t *testing.T) {
 func TestRootExecLetsTheChildHandleInterrupt(t *testing.T) {
 	probe := createRootExecFixture(t)
 	ready := filepath.Join(t.TempDir(), "ready")
-	t.Setenv("JAVM_TEST_READY_FILE", ready)
+	t.Setenv("JAVMS_TEST_READY_FILE", ready)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -51,7 +51,7 @@ func TestRootExecLetsTheChildHandleInterrupt(t *testing.T) {
 	// Give a context-bound child time to be killed before it handles SIGINT.
 	time.Sleep(200 * time.Millisecond)
 	if err := syscall.Kill(pid, syscall.SIGINT); err != nil {
-		t.Fatalf("child %d is gone after javm received SIGINT: %v", pid, err)
+		t.Fatalf("child %d is gone after javms received SIGINT: %v", pid, err)
 	}
 
 	select {

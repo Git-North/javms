@@ -18,7 +18,7 @@ const cacheSaveWarning = "could not save the discovery cache"
 // discovery cache that can be neither saved nor cleared.
 func unwritableCache(t *testing.T) {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	config := `{"enabled":true,"sources":{"system":false,"gradle":false,"intellij":false,"jabba":false},"cache_ttl":3600000000000}`
 	if err := os.MkdirAll(filepath.Join(cfg.Dir(), "autodiscover"), 0o700); err != nil {
 		t.Fatal(err)

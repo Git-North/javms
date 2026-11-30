@@ -17,7 +17,7 @@ func TestRemovedAliasLinkLogShowsOldTarget(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	target := filepath.Join(cfg.Dir(), "jdk", "temurin@21.0.4")
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		t.Fatal(err)

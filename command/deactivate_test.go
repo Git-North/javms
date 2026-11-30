@@ -16,14 +16,14 @@ func TestDeactivate(t *testing.T) {
 	actual := deactivateRecords([]string{
 		"PATH=/usr/local/bin" + sep + javaPath + sep + "/system-jdk/bin" + sep + "/usr/bin",
 		"JAVA_HOME=" + javaHome,
-		"JAVA_HOME_BEFORE_JAVM=/system-jdk",
-		"JAVM_ACTIVE_JAVA_HOME=" + javaHome,
+		"JAVA_HOME_BEFORE_JAVMS=/system-jdk",
+		"JAVMS_ACTIVE_JAVA_HOME=" + javaHome,
 	})
 	expected := []string{
 		"SET\tPATH\t" + "/usr/local/bin" + sep + "/system-jdk/bin" + sep + "/usr/bin",
 		"SET\tJAVA_HOME\t" + "/system-jdk",
-		"UNSET\tJAVA_HOME_BEFORE_JAVM",
-		"UNSET\tJAVM_ACTIVE_JAVA_HOME",
+		"UNSET\tJAVA_HOME_BEFORE_JAVMS",
+		"UNSET\tJAVMS_ACTIVE_JAVA_HOME",
 	}
 	if !reflect.DeepEqual(actual, expected) {
 		t.Fatalf("actual: %v != expected: %v", actual, expected)
@@ -36,8 +36,8 @@ func TestDeactivateInUnusedEnv(t *testing.T) {
 	actual := deactivateRecords([]string{"PATH=" + path, "JAVA_HOME=/system-jdk"})
 	expected := []string{
 		"SET\tPATH\t" + path,
-		"UNSET\tJAVA_HOME_BEFORE_JAVM",
-		"UNSET\tJAVM_ACTIVE_JAVA_HOME",
+		"UNSET\tJAVA_HOME_BEFORE_JAVMS",
+		"UNSET\tJAVMS_ACTIVE_JAVA_HOME",
 	}
 	if !reflect.DeepEqual(actual, expected) {
 		t.Fatalf("actual: %v != expected: %v", actual, expected)

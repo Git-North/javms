@@ -68,7 +68,7 @@ func TestDefaultCommandDrivesDefaultLink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	writeManagedJDK(t, "temurin@17.0.12", "17.0.12+7", "")
@@ -87,7 +87,7 @@ func TestLinkLatestRemovesDefaultLinkWithoutDefault(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	link := filepath.Join(cfg.Dir(), "jdk", "default")
 	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
@@ -105,13 +105,13 @@ func TestLinkLatestRemovesDefaultLinkWithoutDefault(t *testing.T) {
 }
 
 func TestAliasDefaultIsReserved(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 
 	err := runAlias(t, "default", "21")
-	if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javm default") {
-		t.Fatalf("alias default 21 error = %v, want a usage error pointing at 'javm default'", err)
+	if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javms default") {
+		t.Fatalf("alias default 21 error = %v, want a usage error pointing at 'javms default'", err)
 	}
 	if _, err := os.Stat(filepath.Join(cfg.Dir(), "default.alias")); !os.IsNotExist(err) {
 		t.Fatalf("default.alias was written: %v", err)
@@ -151,7 +151,7 @@ func initScript(t *testing.T, shell string) string {
 // Shell startup reads only default-version, as javm 0.17 did; the legacy file
 // still drives jdk/default.
 func TestLegacyDefaultAliasIsIgnoredAtShellStartup(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	writeLegacyDefaultAlias(t, "21")
@@ -160,8 +160,8 @@ func TestLegacyDefaultAliasIsIgnoredAtShellStartup(t *testing.T) {
 	if records := useDefaultRecords(t, ctx); records != "" || logs.Len() != 0 {
 		t.Fatalf("use --default records = %q, logs = %q, want nothing", records, logs.String())
 	}
-	if script := initScript(t, "bash"); strings.Contains(script, "javm use --default") {
-		t.Fatal("init bash runs 'javm use --default' with only the legacy default.alias")
+	if script := initScript(t, "bash"); strings.Contains(script, "javms use --default") {
+		t.Fatal("init bash runs 'javms use --default' with only the legacy default.alias")
 	}
 	if runtime.GOOS != "windows" {
 		if err := linkLatest(ctx); err != nil {
@@ -203,7 +203,7 @@ func TestUpdateNamesInvalidLegacyDefaultAlias(t *testing.T) {
 }
 
 func TestDefaultVersionWinsOverLegacyDefaultAlias(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	writeManagedJDK(t, "temurin@17.0.12", "17.0.12+7", "")
@@ -217,13 +217,13 @@ func TestDefaultVersionWinsOverLegacyDefaultAlias(t *testing.T) {
 		t.Fatalf("use --default records = %q, logs = %q, want default-version and no warning", records, logs.String())
 	}
 	_ = linkLatest(ctx)
-	if got := countLines(logs, "javm unalias default"); got != 1 {
-		t.Fatalf("logs = %q, want one warning naming 'javm unalias default'", logs.String())
+	if got := countLines(logs, "javms unalias default"); got != 1 {
+		t.Fatalf("logs = %q, want one warning naming 'javms unalias default'", logs.String())
 	}
 }
 
 func TestDefaultCommandRemovesLegacyDefaultAlias(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	writeLegacyDefaultAlias(t, "17")
@@ -238,7 +238,7 @@ func TestDefaultCommandRemovesLegacyDefaultAlias(t *testing.T) {
 }
 
 func TestDefaultCommandWarnsWhenDefaultLinkFails(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	managedDiscoveryOnly(t)
 	writeManagedJDK(t, "temurin@21.0.4", "21.0.4+7", "")
 	failAllSymlinks(t)

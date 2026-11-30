@@ -18,7 +18,7 @@ func TestDefaultRejectsSelectorWithoutInstalledJDK(t *testing.T) {
 	if code != exitNotFound {
 		t.Fatalf("exit code = %d, want %d\nstderr: %s", code, exitNotFound, stderr)
 	}
-	if !strings.Contains(stderr, `"99"`) || !strings.Contains(stderr, "javm install 99") {
+	if !strings.Contains(stderr, `"99"`) || !strings.Contains(stderr, "javms install 99") {
 		t.Fatalf("stderr = %q, want the selector and an install hint", stderr)
 	}
 	if _, err := os.Stat(defaultFile); !os.IsNotExist(err) {
@@ -106,7 +106,7 @@ func TestShellStartupSurvivesUninstalledDefault(t *testing.T) {
 	posix := func(shell string) string {
 		return `ORIG_PATH=$PATH
 export JAVA_HOME=/orig
-eval "$("$JAVM_BINARY" init ` + shell + `)"
+eval "$("$JAVMS_BINARY" init ` + shell + `)"
 rc=$?
 [ "$rc" -eq 0 ] || { echo "init exited with $rc"; exit 1; }
 [ "$JAVA_HOME" = /orig ] || { echo "JAVA_HOME=[$JAVA_HOME], want [/orig]"; exit 1; }
@@ -121,7 +121,7 @@ rc=$?
 		"zsh":  {args: []string{"-f"}, script: posix("zsh")},
 		"fish": {args: []string{"--no-config"}, script: `set -l orig_path (string join : $PATH)
 set -gx JAVA_HOME /orig
-$JAVM_BINARY init fish | source
+$JAVMS_BINARY init fish | source
 set -l rc $status
 if test $rc -ne 0
     echo "init exited with $rc"; exit 1
@@ -157,11 +157,11 @@ end
 	if !ok {
 		t.Fatal("runtime.Caller failed")
 	}
-	binary := filepath.Join(t.TempDir(), "javm")
+	binary := filepath.Join(t.TempDir(), "javms")
 	build := osExec.Command(goBinary, "build", "-o", binary, ".")
 	build.Dir = filepath.Dir(testFile)
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build javm: %v\n%s", err, output)
+		t.Fatalf("build javms: %v\n%s", err, output)
 	}
 
 	for name, shell := range shells {
@@ -171,7 +171,7 @@ end
 				t.Fatal(err)
 			}
 			cmd := osExec.Command(shell, append(scripts[name].args, runner)...)
-			cmd.Env = append(os.Environ(), "PATH="+shellPath, "JAVM_BINARY="+binary)
+			cmd.Env = append(os.Environ(), "PATH="+shellPath, "JAVMS_BINARY="+binary)
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout = &stdout
 			cmd.Stderr = &stderr

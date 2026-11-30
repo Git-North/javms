@@ -76,11 +76,11 @@ func TestUninstallRefusesSameVersionFromTwoDistributions(t *testing.T) {
 }
 
 func TestUninstallExplainsUnmanagedJDK(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	jdk := discoveredJDK(t)
 	stubDiscovery(t, jdk)
 	_, err := uninstallWithLogs(t, "21")
-	if !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "ubuntu-system@21 is not managed by javm") ||
+	if !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "ubuntu-system@21 is not managed by javms") ||
 		!strings.Contains(err.Error(), jdk.Path) {
 		t.Fatalf("uninstall 21 error = %v, want not-found naming the unmanaged JDK and its path", err)
 	}

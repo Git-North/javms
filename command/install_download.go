@@ -111,7 +111,7 @@ func downloadWithClient(ctx context.Context, client *http.Client, rawURL, filena
 	if filename == "" {
 		ext = getFileExtension(parsedURL.Path)
 	}
-	tmp, err := os.CreateTemp("", "javm-download-*"+ext)
+	tmp, err := os.CreateTemp("", "javms-download-*"+ext)
 	if err != nil {
 		return "", fmt.Errorf("create temporary download: %w", err)
 	}

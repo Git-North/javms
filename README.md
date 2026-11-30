@@ -1,6 +1,30 @@
-Fork of [javm](https://github.com/felipebz/javm) that changes Enviroment Variables, as I miss [jvms](https://github.com/ystyle/jvms) Hence the name Javms, The binary will probably still be called javm as this is a very lazy fork.
+# javms
 
+javms is a fork of [felipebz/javm](https://github.com/felipebz/javm), a Java version manager written in Go, and is
+licensed under [Apache-2.0](LICENSE) like upstream. The fork's own changes are made with the help of AI (Claude Code).
 
+What the fork changes: the program is called `javms`, its environment variables start with `JAVMS_` (the `JAVM_` names
+are not read), and it keeps its data in its own `javms` folder, so it can be installed next to upstream javm without
+sharing state.
+
+There is no javms release yet, so build it from source with Go 1.27 or newer:
+
+```sh
+git clone https://github.com/Git-North/javms
+cd javms
+go build -o javms .
+./javms --help
+```
+
+`-o javms` matters: the Go module keeps upstream's path, so a plain `go build` names the binary `javm`. For shell
+setup, run `javms init <shell>` where upstream's text below says `javm init <shell>`.
+
+Merging upstream is described in [FORK.md](FORK.md).
+
+## Upstream README
+
+The text below is upstream's and describes javm. Its install commands and [javm.dev](https://javm.dev) install upstream
+javm, not this fork. For javms, read `javm` as `javms` and `JAVM_` as `JAVMS_`.
 
 <details>
 <summary> Expand for old Readme</summary>

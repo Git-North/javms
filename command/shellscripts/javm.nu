@@ -1,11 +1,11 @@
-def --env --wrapped javm [...args] {
-    let javm_executable = "::JAVM::"
+def --env --wrapped javms [...args] {
+    let javms_executable = "::JAVMS::"
 
     if ($args | length) > 0 and ($args.0 == "use" or $args.0 == "deactivate") {
         let fd3 = (mktemp)
         let command = $args.0
         let remaining = ($args | skip 1)
-        ^$javm_executable $command --fd3 $fd3 ...$remaining
+        ^$javms_executable $command --fd3 $fd3 ...$remaining
         let exit_code = $env.LAST_EXIT_CODE
 
         if ($fd3 | path exists) {
@@ -20,9 +20,9 @@ def --env --wrapped javm [...args] {
             rm -f $fd3
         }
         if $exit_code != 0 {
-            error make --unspanned { msg: "javm error", code: $exit_code }
+            error make --unspanned { msg: "javms error", code: $exit_code }
         }
     } else {
-        ^$javm_executable ...$args
+        ^$javms_executable ...$args
     }
 }

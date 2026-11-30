@@ -1,5 +1,5 @@
-javm() {
-    local javm_executable="::JAVM::"
+javms() {
+    local javms_executable="::JAVMS::"
 
     if [ "$1" = "use" ] || [ "$1" = "deactivate" ]; then
         local fd3
@@ -7,7 +7,7 @@ javm() {
         local command=$1
         shift
 
-        "$javm_executable" "$command" --fd3 "$fd3" "$@"
+        "$javms_executable" "$command" --fd3 "$fd3" "$@"
         local rc=$?
 
         if [ -s "$fd3" ]; then
@@ -20,7 +20,7 @@ javm() {
         rm -f "$fd3"
         return $rc
     else
-        "$javm_executable" "$@"
+        "$javms_executable" "$@"
         return $?
     fi
 }

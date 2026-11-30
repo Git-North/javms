@@ -39,24 +39,24 @@ func shellName(value string) string {
 func shellIntegrationHintForName(name string) (shellIntegrationHint, bool) {
 	switch name {
 	case "bash":
-		return shellIntegrationHint{name: "Bash", command: `eval "$(javm init bash)"`}, true
+		return shellIntegrationHint{name: "Bash", command: `eval "$(javms init bash)"`}, true
 	case "zsh":
-		return shellIntegrationHint{name: "Zsh", command: `eval "$(javm init zsh)"`}, true
+		return shellIntegrationHint{name: "Zsh", command: `eval "$(javms init zsh)"`}, true
 	case "fish":
-		return shellIntegrationHint{name: "Fish", command: `javm init fish | source`}, true
+		return shellIntegrationHint{name: "Fish", command: `javms init fish | source`}, true
 	case "nu", "nushell":
 		return shellIntegrationHint{
 			name:    "Nushell",
-			command: "javm init nu | save -f ~/.local/share/javm/javm.nu\nsource ~/.local/share/javm/javm.nu",
+			command: "javms init nu | save -f ~/.local/share/javms/javms.nu\nsource ~/.local/share/javms/javms.nu",
 		}, true
 	case "powershell", "pwsh":
-		return shellIntegrationHint{name: "PowerShell", command: `iex "$(javm init pwsh)"`}, true
+		return shellIntegrationHint{name: "PowerShell", command: `iex "$(javms init pwsh)"`}, true
 	case "cmd", "command":
 		return shellIntegrationHint{
 			name: "Command Prompt",
-			command: "mkdir \"%LOCALAPPDATA%\\javm\\cmd\" 2>NUL\n" +
-				"javm init cmd > \"%LOCALAPPDATA%\\javm\\cmd\\javm.cmd\"\n" +
-				"set \"PATH=%LOCALAPPDATA%\\javm\\cmd;%PATH%\"",
+			command: "mkdir \"%LOCALAPPDATA%\\javms\\cmd\" 2>NUL\n" +
+				"javms init cmd > \"%LOCALAPPDATA%\\javms\\cmd\\javms.cmd\"\n" +
+				"set \"PATH=%LOCALAPPDATA%\\javms\\cmd;%PATH%\"",
 		}, true
 	default:
 		return shellIntegrationHint{}, false

@@ -70,7 +70,7 @@ var lsFunc = func(ctx context.Context) ([]discovery.JDK, error) {
 	if saveErr, ok := errors.AsType[*discovery.CacheSaveError](err); ok {
 		// The list is complete without the cache; only discover refresh,
 		// whose job is to write it, fails on this.
-		warnOnce(ctx, fmt.Errorf("could not save the discovery cache: %w; javm will search for JDKs again on the next command", saveErr.Err))
+		warnOnce(ctx, fmt.Errorf("could not save the discovery cache: %w; javms will search for JDKs again on the next command", saveErr.Err))
 		return jdks, nil
 	}
 	return jdks, err
@@ -152,7 +152,7 @@ func FindBestMatchJDK(jdks []discovery.JDK, selector string) (discovery.JDK, err
 		v, err := parseJDKVersionForRange(jdk, rng)
 
 		if err == nil && rng.Contains(v) {
-			if jdk.Source == "javm" {
+			if jdk.Source == "javms" {
 				return jdk, nil
 			}
 
@@ -250,9 +250,9 @@ func groupJDKs(jdks []discovery.JDK) []jdkGroup {
 
 func rowPreference(jdk discovery.JDK) int {
 	switch {
-	case jdk.Source == "javm" && !isSystemSelector(jdk.Identifier):
+	case jdk.Source == "javms" && !isSystemSelector(jdk.Identifier):
 		return 0
-	case jdk.Source == "javm":
+	case jdk.Source == "javms":
 		return 1
 	default:
 		return 2

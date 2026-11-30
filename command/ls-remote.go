@@ -43,15 +43,15 @@ func NewLsRemoteCommand(client PackagesClient) *cobra.Command {
 			normalized.distributionFlag = cmd.Flags().Changed("distribution")
 			return runLsRemote(cmd.Context(), cmd.OutOrStdout(), client, selector, normalized)
 		},
-		Example: "  javm ls-remote\n" +
-			"  javm ls-remote 21\n" +
-			"  javm ls-remote zulu\n" +
-			"  javm ls-remote zulu@25\n" +
-			"  javm ls-remote all@21",
+		Example: "  javms ls-remote\n" +
+			"  javms ls-remote 21\n" +
+			"  javms ls-remote zulu\n" +
+			"  javms ls-remote zulu@25\n" +
+			"  javms ls-remote all@21",
 	}
 	cmd.Flags().StringVar(&opts.os, "os", runtime.GOOS, "operating system (macos, linux, windows)")
 	cmd.Flags().StringVar(&opts.arch, "arch", runtime.GOARCH, "architecture (amd64, arm64)")
-	cmd.Flags().StringVar(&opts.distribution, "distribution", defaultDistribution, "deprecated: name the distribution in the selector instead (javm ls-remote zulu@25)")
+	cmd.Flags().StringVar(&opts.distribution, "distribution", defaultDistribution, "deprecated: name the distribution in the selector instead (javms ls-remote zulu@25)")
 	cmd.Flags().StringVar(&opts.latest, "latest", "major",
 		"part of the version to trim to (major, minor or patch)")
 	return cmd
@@ -135,7 +135,7 @@ func warnDistributionFlag(ctx context.Context, selector, distribution, flag stri
 	} else if selector != "" {
 		newForm = selector
 	}
-	hint := "use: javm ls-remote " + shellWord(sanitizeTerminalText(newForm))
+	hint := "use: javms ls-remote " + shellWord(sanitizeTerminalText(newForm))
 	if strings.ContainsAny(newForm, "\"$`\\") && strings.Contains(newForm, "'") {
 		hint = "name the distribution in the selector"
 	}

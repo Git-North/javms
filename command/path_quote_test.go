@@ -12,7 +12,7 @@ import (
 func TestUnlinkShowsWindowsPathWithSingleBackslashes(t *testing.T) {
 	linkTestHome(t)
 	_, err := runLinkCommand(t, NewUnlinkCommand(), `C:\jdks\foo`)
-	want := `no link matches "C:\jdks\foo"; see 'javm ls' for the available JDKs`
+	want := `no link matches "C:\jdks\foo"; see 'javms ls' for the available JDKs`
 	if !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), want) {
 		t.Fatalf("unlink error = %v, want not found with %s", err, want)
 	}

@@ -28,7 +28,7 @@ func NewJavmSource() *JavmSource {
 }
 
 func (s *JavmSource) Name() string {
-	return "javm"
+	return "javms"
 }
 
 func (s *JavmSource) Discover(ctx context.Context) ([]JDK, error) {

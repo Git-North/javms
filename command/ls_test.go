@@ -36,14 +36,14 @@ func setupMockLs() func() {
 
 func TestLsWarnsAndRecoversFromCorruptCache(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	if err := os.WriteFile(discovery.GetDefaultCacheFile(home), []byte(`{"broken":`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	config := &discovery.Config{
 		Enabled: true,
 		Sources: map[string]bool{
-			"system": false, "jabba": false, "gradle": false, "intellij": false, "javm": false,
+			"system": false, "jabba": false, "gradle": false, "intellij": false, "javms": false,
 		},
 		CacheTTL: time.Hour,
 	}
@@ -73,9 +73,9 @@ func TestLsBestMatch(t *testing.T) {
 	defer cleanup()
 
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@17.0.1", Version: "17.0.1", Source: "javm"},
+		{Identifier: "temurin@17.0.1", Version: "17.0.1", Source: "javms"},
 		{Identifier: "system@21", Version: "21.0.0", Source: "system"},
-		{Identifier: "temurin@8.0.352", Version: "1.8.0_352", Source: "javm"},
+		{Identifier: "temurin@8.0.352", Version: "1.8.0_352", Source: "javms"},
 	}
 
 	tests := []struct {
@@ -107,7 +107,7 @@ func TestNewLsCommand_Output(t *testing.T) {
 
 	mockLsResult = []discovery.JDK{
 		{Identifier: "b-jdk@17", Version: "17.0.0", Source: "system"},
-		{Identifier: "a-jdk@17", Version: "17.0.0", Source: "javm"},
+		{Identifier: "a-jdk@17", Version: "17.0.0", Source: "javms"},
 		{Identifier: "c-jdk@21", Version: "21.0.0", Source: "gradle"},
 	}
 
@@ -124,7 +124,7 @@ func TestNewLsCommand_Output(t *testing.T) {
 	wantLines := [][]string{
 		{"NAME", "SOURCE", "SELECTED", "BY"},
 		{"c-jdk@21", "gradle", "21,", "c-jdk@21"},
-		{"a-jdk@17", "javm", "17,", "a-jdk@17"},
+		{"a-jdk@17", "javms", "17,", "a-jdk@17"},
 		{"b-jdk@17", "system", "b-jdk@17"},
 	}
 	if len(gotLines) != len(wantLines) {
@@ -151,7 +151,7 @@ func TestNewLsCommand_FiltersRangeAndDetails(t *testing.T) {
 		{
 			Identifier:   "temurin@17.0.1",
 			Version:      "17.0.1",
-			Source:       "javm",
+			Source:       "javms",
 			Vendor:       "Eclipse Adoptium",
 			Architecture: "amd64",
 			Path:         "/jdks/temurin@17.0.1",
@@ -159,7 +159,7 @@ func TestNewLsCommand_FiltersRangeAndDetails(t *testing.T) {
 		{
 			Identifier:   "temurin@21.0.1",
 			Version:      "21.0.1",
-			Source:       "javm",
+			Source:       "javms",
 			Vendor:       "Eclipse Adoptium",
 			Architecture: "amd64",
 			Path:         "/jdks/temurin@21.0.1",
@@ -262,10 +262,10 @@ func TestLsSelectedBy_SameMajorMultipleDistributions(t *testing.T) {
 	defer cleanup()
 
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javm"},
-		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javm"},
+		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javms"},
+		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javms"},
 	}
 
 	cmd := NewLsCommand()
@@ -295,8 +295,8 @@ func TestLsSelectedBy_SameDistributionMultipleVersions(t *testing.T) {
 	defer cleanup()
 
 	mockLsResult = []discovery.JDK{
-		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javm"},
+		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javms"},
 	}
 
 	cmd := NewLsCommand()
@@ -358,16 +358,16 @@ func TestLsSelectedBy_PreservesRowOrdering(t *testing.T) {
 	defer cleanup()
 
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javm"},
-		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javm"},
-		{Identifier: "temurin@24.0.2", Version: "24.0.2", Source: "javm"},
-		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javm"},
-		{Identifier: "temurin@17.0.20.1", Version: "17.0.20.1", Source: "javm"},
-		{Identifier: "zulu@13.0.14", Version: "13.0.14", Source: "javm"},
-		{Identifier: "temurin@11.0.32.1", Version: "11.0.32.1", Source: "javm"},
-		{Identifier: "temurin@8.0.504", Version: "8.0.504", Source: "javm"},
+		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javms"},
+		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javms"},
+		{Identifier: "temurin@24.0.2", Version: "24.0.2", Source: "javms"},
+		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javms"},
+		{Identifier: "temurin@17.0.20.1", Version: "17.0.20.1", Source: "javms"},
+		{Identifier: "zulu@13.0.14", Version: "13.0.14", Source: "javms"},
+		{Identifier: "temurin@11.0.32.1", Version: "11.0.32.1", Source: "javms"},
+		{Identifier: "temurin@8.0.504", Version: "8.0.504", Source: "javms"},
 		{Identifier: "oracle-corporation-system@8", Version: "1.8.0_442", Source: "system"},
 	}
 
@@ -413,16 +413,16 @@ func TestLsSelectedBy_InvarianceRule(t *testing.T) {
 	defer cleanup()
 
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javm"},
-		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javm"},
-		{Identifier: "temurin@24.0.2", Version: "24.0.2", Source: "javm"},
-		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javm"},
-		{Identifier: "temurin@17.0.20.1", Version: "17.0.20.1", Source: "javm"},
-		{Identifier: "zulu@13.0.14", Version: "13.0.14", Source: "javm"},
-		{Identifier: "temurin@11.0.32.1", Version: "11.0.32.1", Source: "javm"},
-		{Identifier: "temurin@8.0.504", Version: "8.0.504", Source: "javm"},
+		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javms"},
+		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javms"},
+		{Identifier: "temurin@24.0.2", Version: "24.0.2", Source: "javms"},
+		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javms"},
+		{Identifier: "temurin@17.0.20.1", Version: "17.0.20.1", Source: "javms"},
+		{Identifier: "zulu@13.0.14", Version: "13.0.14", Source: "javms"},
+		{Identifier: "temurin@11.0.32.1", Version: "11.0.32.1", Source: "javms"},
+		{Identifier: "temurin@8.0.504", Version: "8.0.504", Source: "javms"},
 		{Identifier: "oracle-corporation-system@8", Version: "1.8.0_442", Source: "system"},
 	}
 
@@ -466,7 +466,7 @@ func TestLsSelectedBy_SelectorOrderWithinColumn(t *testing.T) {
 	defer cleanup()
 
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
+		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
 	}
 
 	cmd := NewLsCommand()
@@ -492,16 +492,16 @@ func TestLsSelectedBy_FullPromptIllustration(t *testing.T) {
 	defer cleanup()
 
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javm"},
-		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javm"},
-		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javm"},
-		{Identifier: "temurin@24.0.2", Version: "24.0.2", Source: "javm"},
-		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javm"},
-		{Identifier: "temurin@17.0.20.1", Version: "17.0.20.1", Source: "javm"},
-		{Identifier: "zulu@13.0.14", Version: "13.0.14", Source: "javm"},
-		{Identifier: "temurin@11.0.32.1", Version: "11.0.32.1", Source: "javm"},
-		{Identifier: "temurin@8.0.504", Version: "8.0.504", Source: "javm"},
+		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javms"},
+		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javms"},
+		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javms"},
+		{Identifier: "temurin@24.0.2", Version: "24.0.2", Source: "javms"},
+		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javms"},
+		{Identifier: "temurin@17.0.20.1", Version: "17.0.20.1", Source: "javms"},
+		{Identifier: "zulu@13.0.14", Version: "13.0.14", Source: "javms"},
+		{Identifier: "temurin@11.0.32.1", Version: "11.0.32.1", Source: "javms"},
+		{Identifier: "temurin@8.0.504", Version: "8.0.504", Source: "javms"},
 		{Identifier: "oracle-corporation-system@8", Version: "1.8.0_442", Source: "system"},
 	}
 
@@ -545,7 +545,7 @@ func TestLsSelectedBy_DetailsOutput(t *testing.T) {
 		{
 			Identifier:   "temurin@25.0.4.1",
 			Version:      "25.0.4.1",
-			Source:       "javm",
+			Source:       "javms",
 			Vendor:       "Eclipse Adoptium",
 			Architecture: "x64",
 			Path:         "/jdks/temurin@25.0.4.1",
@@ -553,7 +553,7 @@ func TestLsSelectedBy_DetailsOutput(t *testing.T) {
 		{
 			Identifier:   "liberica@25.0.2",
 			Version:      "25.0.2",
-			Source:       "javm",
+			Source:       "javms",
 			Vendor:       "BellSoft",
 			Architecture: "x64",
 			Path:         "/jdks/liberica@25.0.2",
@@ -592,11 +592,11 @@ func TestLsSelectedBy_DetailsOutput(t *testing.T) {
 
 func lsStyledSample() []discovery.JDK {
 	return []discovery.JDK{
-		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javm", Vendor: "Eclipse Adoptium", Architecture: "x64", Path: "/jdks/temurin@25.0.4.1"},
-		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javm", Vendor: "BellSoft", Architecture: "x64", Path: "/jdks/liberica@25.0.4.1"},
-		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javm", Vendor: "Oracle Corporation", Architecture: "x64", Path: "/jdks/graalvm@25.0.2"},
-		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javm", Vendor: "BellSoft", Architecture: "x64", Path: "/jdks/liberica@25.0.2"},
-		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javm", Vendor: "Eclipse Adoptium", Architecture: "arm64", Path: "/jdks/temurin@21.0.12.1"},
+		{Identifier: "temurin@25.0.4.1", Version: "25.0.4.1", Source: "javms", Vendor: "Eclipse Adoptium", Architecture: "x64", Path: "/jdks/temurin@25.0.4.1"},
+		{Identifier: "liberica@25.0.4.1", Version: "25.0.4.1", Source: "javms", Vendor: "BellSoft", Architecture: "x64", Path: "/jdks/liberica@25.0.4.1"},
+		{Identifier: "graalvm@25.0.2", Version: "25.0.2", Source: "javms", Vendor: "Oracle Corporation", Architecture: "x64", Path: "/jdks/graalvm@25.0.2"},
+		{Identifier: "liberica@25.0.2", Version: "25.0.2", Source: "javms", Vendor: "BellSoft", Architecture: "x64", Path: "/jdks/liberica@25.0.2"},
+		{Identifier: "temurin@21.0.12.1", Version: "21.0.12.1", Source: "javms", Vendor: "Eclipse Adoptium", Architecture: "arm64", Path: "/jdks/temurin@21.0.12.1"},
 		{Identifier: "oracle-corporation-system@8", Version: "1.8.0_442", Source: "system"},
 	}
 }
@@ -642,20 +642,20 @@ func TestNewLsCommand_PlainOutputHasNoEscapes(t *testing.T) {
 var (
 	wantLsPlain = []string{
 		"NAME                          SOURCE   SELECTED BY",
-		"temurin@25.0.4.1              javm     25, temurin@25",
-		"liberica@25.0.4.1             javm     liberica@25",
-		"graalvm@25.0.2                javm     graalvm@25",
-		"liberica@25.0.2               javm",
-		"temurin@21.0.12.1             javm     21, temurin@21",
+		"temurin@25.0.4.1              javms    25, temurin@25",
+		"liberica@25.0.4.1             javms    liberica@25",
+		"graalvm@25.0.2                javms    graalvm@25",
+		"liberica@25.0.2               javms",
+		"temurin@21.0.12.1             javms    21, temurin@21",
 		"oracle-corporation-system@8   system   8, oracle-corporation-system@8",
 	}
 	wantLsDetailsPlain = []string{
 		"SOURCE   NAME                          SELECTED BY                      VENDOR               ARCHITECTURE   PATH",
-		"javm     temurin@25.0.4.1              25, temurin@25                   Eclipse Adoptium     x64            /jdks/temurin@25.0.4.1",
-		"javm     liberica@25.0.4.1             liberica@25                      BellSoft             x64            /jdks/liberica@25.0.4.1",
-		"javm     graalvm@25.0.2                graalvm@25                       Oracle Corporation   x64            /jdks/graalvm@25.0.2",
-		"javm     liberica@25.0.2                                                BellSoft             x64            /jdks/liberica@25.0.2",
-		"javm     temurin@21.0.12.1             21, temurin@21                   Eclipse Adoptium     arm64          /jdks/temurin@21.0.12.1",
+		"javms    temurin@25.0.4.1              25, temurin@25                   Eclipse Adoptium     x64            /jdks/temurin@25.0.4.1",
+		"javms    liberica@25.0.4.1             liberica@25                      BellSoft             x64            /jdks/liberica@25.0.4.1",
+		"javms    graalvm@25.0.2                graalvm@25                       Oracle Corporation   x64            /jdks/graalvm@25.0.2",
+		"javms    liberica@25.0.2                                                BellSoft             x64            /jdks/liberica@25.0.2",
+		"javms    temurin@21.0.12.1             21, temurin@21                   Eclipse Adoptium     arm64          /jdks/temurin@21.0.12.1",
 		"system   oracle-corporation-system@8   8, oracle-corporation-system@8",
 	}
 )
@@ -701,7 +701,7 @@ func TestPrintInstalledVersionsStylesSelectedBy(t *testing.T) {
 				styles.Accent("liberica@25"),
 				styles.Accent("8, oracle-corporation-system@8"),
 				styles.Dim("liberica@25.0.2"),
-				styles.Dim("javm"),
+				styles.Dim("javms"),
 				styles.Dim("system"),
 			}
 			for _, want := range wantStyled {
@@ -713,7 +713,7 @@ func TestPrintInstalledVersionsStylesSelectedBy(t *testing.T) {
 				styles.Dim("temurin@25.0.4.1"),
 				styles.Dim("liberica@25.0.4.1"),
 				styles.Dim("oracle-corporation-system@8"),
-				styles.Accent("javm"),
+				styles.Accent("javms"),
 			} {
 				if strings.Contains(got, notStyled) {
 					t.Errorf("styled output should not contain %q:\n%q", notStyled, got)

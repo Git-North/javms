@@ -71,7 +71,7 @@ func assertEnvironmentValue(t *testing.T, env []string, name, want string, wantS
 
 func TestUseThenDeactivateRestoresOriginalEnvironment(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	managed17 := filepath.Join(home, "jdk", "temurin@17.0.12")
 	managed21 := filepath.Join(home, "jdk", "temurin@21.0.4")
 	outside := t.TempDir()
@@ -131,17 +131,17 @@ func TestUseThenDeactivateRestoresOriginalEnvironment(t *testing.T) {
 }
 
 func TestUseRecordsTrackOriginalJavaHome(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	jdk := filepath.Join(t.TempDir(), "jdk")
 	tests := []struct {
 		name string
 		env  []string
 		want string
 	}{
-		{name: "original JAVA_HOME", env: []string{"PATH=/usr/bin", "JAVA_HOME=/orig"}, want: "SET\tJAVA_HOME_BEFORE_JAVM\t/orig"},
-		{name: "no original JAVA_HOME", env: []string{"PATH=/usr/bin"}, want: "UNSET\tJAVA_HOME_BEFORE_JAVM"},
-		{name: "active without original", env: []string{"PATH=/usr/bin", "JAVA_HOME=/jdk", activeJavaHomeKey + "=/jdk"}, want: "UNSET\tJAVA_HOME_BEFORE_JAVM"},
-		{name: "active with original", env: []string{"PATH=/usr/bin", "JAVA_HOME=/jdk", activeJavaHomeKey + "=/jdk", javaHomeBeforeJavmKey + "=/orig"}, want: "SET\tJAVA_HOME_BEFORE_JAVM\t/orig"},
+		{name: "original JAVA_HOME", env: []string{"PATH=/usr/bin", "JAVA_HOME=/orig"}, want: "SET\tJAVA_HOME_BEFORE_JAVMS\t/orig"},
+		{name: "no original JAVA_HOME", env: []string{"PATH=/usr/bin"}, want: "UNSET\tJAVA_HOME_BEFORE_JAVMS"},
+		{name: "active without original", env: []string{"PATH=/usr/bin", "JAVA_HOME=/jdk", activeJavaHomeKey + "=/jdk"}, want: "UNSET\tJAVA_HOME_BEFORE_JAVMS"},
+		{name: "active with original", env: []string{"PATH=/usr/bin", "JAVA_HOME=/jdk", activeJavaHomeKey + "=/jdk", javaHomeBeforeJavmKey + "=/orig"}, want: "SET\tJAVA_HOME_BEFORE_JAVMS\t/orig"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -162,9 +162,9 @@ func TestUseRecordsTrackOriginalJavaHome(t *testing.T) {
 	}
 }
 
-// Shells activated by an older javm only have JAVA_HOME_BEFORE_JAVM.
+// Shells activated by an older javm only have JAVA_HOME_BEFORE_JAVMS.
 func TestUseAndDeactivateUnderstandOlderActivation(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	outside := t.TempDir()
 	old := filepath.Join(outside, "old-jdk")
 	next := filepath.Join(outside, "next-jdk")
@@ -192,7 +192,7 @@ func TestUseAndDeactivateUnderstandOlderActivation(t *testing.T) {
 
 func TestDeactivateRemovesManagedEntryAtEndOfPath(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	managed := filepath.Join(home, "jdk", "temurin@17.0.12", "bin")
 	records := deactivateRecords([]string{"PATH=" + joinPath("/usr/bin", managed)})
 	want := []string{
@@ -206,7 +206,7 @@ func TestDeactivateRemovesManagedEntryAtEndOfPath(t *testing.T) {
 }
 
 func TestDeactivateLeavesJavaHomeAloneWhenInactive(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	for _, env := range [][]string{
 		{"PATH=/usr/bin", "JAVA_HOME=/user/java"},
 		{"PATH=/usr/bin"},
@@ -220,7 +220,7 @@ func TestDeactivateLeavesJavaHomeAloneWhenInactive(t *testing.T) {
 }
 
 func TestActivePathEntryMatchesTrailingSeparator(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	jdk := filepath.Join(t.TempDir(), "jdk")
 	env := []string{
 		"PATH=" + joinPath(binForTest(jdk)+string(filepath.Separator), "/usr/bin"),
@@ -236,7 +236,7 @@ func TestActivePathEntryIgnoresCaseOnWindows(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("Windows paths are case-insensitive")
 	}
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	env := []string{
 		`Path=c:\jdks\temurin-21\BIN\;C:\Windows`,
 		`JAVA_HOME=C:\Jdks\Temurin-21`,

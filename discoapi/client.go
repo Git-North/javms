@@ -71,7 +71,7 @@ func errorMessage(body io.Reader) string {
 
 const (
 	DefaultDiscoAPIURL = "https://api.foojay.io/disco/v3.0"
-	EnvVar             = "JAVM_DISCO_API"
+	EnvVar             = "JAVMS_DISCO_API"
 )
 
 type Client struct {

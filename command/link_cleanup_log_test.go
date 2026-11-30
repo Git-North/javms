@@ -17,7 +17,7 @@ func cleanupLogLine(t *testing.T, home string) (string, string) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	target := filepath.Join(home, "jdk", "temurin@21.0.4")
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		t.Fatal(err)

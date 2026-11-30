@@ -12,7 +12,7 @@ import (
 func NewConfigCommand(client DistributionsClient) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:          "config",
-		Short:        "Manage javm configuration",
+		Short:        "Manage javms configuration",
 		SilenceUsage: true,
 		Args:         UsageArgs(cobra.NoArgs),
 		RunE:         showHelp,

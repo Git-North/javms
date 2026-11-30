@@ -41,7 +41,7 @@ func (c *distributionsClient) GetDistributionsContext(context.Context) ([]discoa
 
 func temurin17Client(t *testing.T) *distributionsClient {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	return &distributionsClient{versionSelectionClient: versionSelectionClient{
 		packages: []discoapi.Package{{Id: "17", JavaVersion: "17.0.12+7", Distribution: "temurin", DistributionVersion: "17.0.12"}},
 		archive:  makeZipArchive(t, []zipTestEntry{{name: javaArchivePath(), body: "java", mode: 0755}}),
@@ -52,7 +52,7 @@ func TestInstallRejectsUnknownDistribution(t *testing.T) {
 	for name, tt := range map[string]struct {
 		selector, defaultDistribution, want string
 	}{
-		"qualifier":            {selector: "nope@17", want: `unknown distribution "nope"; run 'javm ls-distributions'`},
+		"qualifier":            {selector: "nope@17", want: `unknown distribution "nope"; run 'javms ls-distributions'`},
 		"default distribution": {selector: "17", defaultDistribution: "nope", want: `unknown distribution "nope"`},
 		"wrong case":           {selector: "TEMURIN@17", want: `did you mean "temurin"?`},
 	} {
@@ -138,7 +138,7 @@ func runConfigSet(t *testing.T, client DistributionsClient, value string) (strin
 }
 
 func TestConfigSetValidatesDistribution(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	client := &distributionsClient{}
 
 	if _, err := runConfigSet(t, client, "nope"); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), `unknown distribution "nope"`) {

@@ -5,7 +5,7 @@ package useragent
 
 import "strings"
 
-const projectURL = "https://github.com/felipebz/javm"
+const projectURL = "https://github.com/Git-North/javms"
 
 // Format returns the header value for version. A version that is not a valid
 // RFC 9110 token is replaced by "dev", since Go rejects invalid header values
@@ -14,7 +14,7 @@ func Format(version string) string {
 	if !isToken(version) {
 		version = "dev"
 	}
-	return "javm/" + version + " (+" + projectURL + ")"
+	return "javms/" + version + " (+" + projectURL + ")"
 }
 
 // OrDefault returns value, or the header of a dev build when value is empty,

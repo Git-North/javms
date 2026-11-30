@@ -109,7 +109,7 @@ func unknownDistributionError(name string, distributions []discoapi.Distribution
 			break
 		}
 	}
-	return UsageError(fmt.Errorf("%w %q; run 'javm ls-distributions' to see the available ones%s", errUnknownDistribution, name, hint))
+	return UsageError(fmt.Errorf("%w %q; run 'javms ls-distributions' to see the available ones%s", errUnknownDistribution, name, hint))
 }
 
 func packageIndexFromPackages(pkgs []discoapi.Package) *packageIndex {
@@ -352,7 +352,7 @@ func shellIntegrationUnavailable() error {
 
 func shellIntegrationError(hint shellIntegrationHint, ok bool) error {
 	if ok {
-		return fmt.Errorf("%w; enable javm for %s with:\n%s", ErrShellIntegration, hint.name, hint.command)
+		return fmt.Errorf("%w; enable javms for %s with:\n%s", ErrShellIntegration, hint.name, hint.command)
 	}
-	return fmt.Errorf("%w; run `javm init <shell>` and invoke javm through the generated shell wrapper", ErrShellIntegration)
+	return fmt.Errorf("%w; run `javms init <shell>` and invoke javms through the generated shell wrapper", ErrShellIntegration)
 }

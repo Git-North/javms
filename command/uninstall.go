@@ -18,11 +18,11 @@ import (
 func NewUninstallCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "uninstall <selector>",
-		Short: "Remove a JDK installed by javm",
+		Short: "Remove a JDK installed by javms",
 		Args:  UsageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if isSystemSelector(args[0]) {
-				return UsageError(fmt.Errorf("link to system JDK can only be removed with 'unlink' (e.g. 'javm unlink %s')", sanitizeTerminalText(args[0])))
+				return UsageError(fmt.Errorf("link to system JDK can only be removed with 'unlink' (e.g. 'javms unlink %s')", sanitizeTerminalText(args[0])))
 			}
 			pins := resolvePins(cmd.Context())
 			removed, err := uninstall(cmd.Context(), args[0])
@@ -38,7 +38,7 @@ func NewUninstallCommand() *cobra.Command {
 			reportPinChanges(cmd.Context(), pins, removed)
 			return nil
 		},
-		Example: "  javm uninstall temurin@21.0.4",
+		Example: "  javms uninstall temurin@21.0.4",
 	}
 }
 
@@ -64,11 +64,11 @@ func uninstall(ctx context.Context, selector string) (string, error) {
 			jdk, findErr := FindBestMatchJDK(all, selector)
 			switch {
 			case findErr != nil:
-			case jdk.Source == "javm" && isSystemSelector(jdk.Identifier):
-				return "", UsageError(fmt.Errorf("%s is a link to a JDK outside javm; remove it with 'javm unlink %s'",
+			case jdk.Source == "javms" && isSystemSelector(jdk.Identifier):
+				return "", UsageError(fmt.Errorf("%s is a link to a JDK outside javms; remove it with 'javms unlink %s'",
 					sanitizeTerminalText(jdk.Identifier), sanitizeTerminalText(jdk.Identifier)))
-			case jdk.Source != "javm":
-				return "", NotFoundError(fmt.Errorf("%s is not managed by javm (%s); remove it with the tool that installed it",
+			case jdk.Source != "javms":
+				return "", NotFoundError(fmt.Errorf("%s is not managed by javms (%s); remove it with the tool that installed it",
 					sanitizeTerminalText(jdk.Identifier), sanitizeTerminalText(jdk.Path)))
 			}
 		}
@@ -164,10 +164,10 @@ func reportPinChanges(ctx context.Context, pins []resolvedPin, removed string) {
 			continue
 		}
 		if p.name == "" {
-			warnOnce(ctx, fmt.Errorf("default version %s no longer matches an installed JDK; set another with 'javm default <version>'", selector))
+			warnOnce(ctx, fmt.Errorf("default version %s no longer matches an installed JDK; set another with 'javms default <version>'", selector))
 			continue
 		}
-		warnOnce(ctx, fmt.Errorf("alias %s (%s) no longer matches an installed JDK; change it with 'javm alias %s <version>' or remove it with 'javm unalias %s'",
+		warnOnce(ctx, fmt.Errorf("alias %s (%s) no longer matches an installed JDK; change it with 'javms alias %s <version>' or remove it with 'javms unalias %s'",
 			name, selector, name, name))
 	}
 }

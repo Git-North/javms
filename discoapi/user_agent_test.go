@@ -21,8 +21,8 @@ func TestFetchSendsUserAgent(t *testing.T) {
 	for _, tc := range []struct {
 		name, userAgent, want string
 	}{
-		{"configured", "javm/9.9.9 (+https://github.com/felipebz/javm)", "javm/9.9.9 (+https://github.com/felipebz/javm)"},
-		{"client literal", "", "javm/dev (+https://github.com/felipebz/javm)"},
+		{"configured", "javms/9.9.9 (+https://github.com/Git-North/javms)", "javms/9.9.9 (+https://github.com/Git-North/javms)"},
+		{"client literal", "", "javms/dev (+https://github.com/Git-North/javms)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got = nil

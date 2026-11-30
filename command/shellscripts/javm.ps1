@@ -1,6 +1,6 @@
-function global:javm
+function global:javms
 {
-    $javmExecutable = '::JAVM::'
+    $javmsExecutable = '::JAVMS::'
 
     if ($args.Length -gt 0 -and ($args[0] -eq 'use' -or $args[0] -eq 'deactivate')) {
         $fd3 = [System.IO.Path]::GetTempFileName()
@@ -8,7 +8,7 @@ function global:javm
         $remainingArgs = @(
             if ($args.Length -gt 1) { $args[1..($args.Length - 1)] }
         )
-        & $javmExecutable $command --fd3 "$fd3" @remainingArgs
+        & $javmsExecutable $command --fd3 "$fd3" @remainingArgs
         $code = $LASTEXITCODE
         Get-Content $fd3 | ForEach-Object {
             $parts = $_ -split "`t",3
@@ -18,7 +18,7 @@ function global:javm
         Remove-Item -Force $fd3
         $global:LASTEXITCODE = $code
     } else {
-        & $javmExecutable @args
+        & $javmsExecutable @args
         $global:LASTEXITCODE = $LASTEXITCODE
     }
 }

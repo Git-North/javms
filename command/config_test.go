@@ -7,7 +7,7 @@ import (
 )
 
 func TestConfigUsesCobraStreams(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 
 	t.Run("data goes to stdout", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer

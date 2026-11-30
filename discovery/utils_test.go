@@ -116,7 +116,7 @@ func TestValidateJDKExplainsMissingJavaVersion(t *testing.T) {
 		ExpectedJavaPath("jdk", runtime.GOOS):                     {Data: []byte("java"), Mode: 0o755},
 		path.Join(ExpectedJDKDir("jdk", runtime.GOOS), "release"): {Data: []byte("JAVA_VERSION=\"21.0.4\"\n")},
 	}
-	_, ok, err := ValidateJDK(vfs, fakeRunner{}, "", "jdk", "javm")
+	_, ok, err := ValidateJDK(vfs, fakeRunner{}, "", "jdk", "javms")
 	if ok || err == nil {
 		t.Fatalf("ValidateJDK() = %v, %v, want an error", ok, err)
 	}
@@ -188,7 +188,7 @@ func TestValidateJDK_IdentifierGeneration(t *testing.T) {
 	}{
 		{
 			name:    "Javm Source",
-			source:  "javm",
+			source:  "javms",
 			vendor:  "Eclipse Adoptium",
 			version: "17.0.17",
 			path:    "temurin@17.0.17",
@@ -323,7 +323,7 @@ func mkfile(t *testing.T, vfs fstest.MapFS, name, content string) {
 }
 
 func TestExtractMetadataFromJavaVersion(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "javm-test")
+	tempDir, err := os.MkdirTemp("", "javms-test")
 	if err != nil {
 		t.Fatalf("Failed to create temp directory: %v", err)
 	}

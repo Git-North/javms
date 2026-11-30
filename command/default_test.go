@@ -15,7 +15,7 @@ import (
 
 func TestSetDefaultVersionValidatesAndPersistsSelector(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 
 	if err := SetDefaultVersion("  temurin@21  "); err != nil {
 		t.Fatalf("SetDefaultVersion() returned error: %v", err)
@@ -51,7 +51,7 @@ func TestSetDefaultVersionValidatesAndPersistsSelector(t *testing.T) {
 
 func TestSetDefaultVersionRejectsShellPayloadsWithoutChangingState(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	if err := SetDefaultVersion("temurin@17"); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestSetDefaultVersionRejectsShellPayloadsWithoutChangingState(t *testing.T)
 
 func TestReadDefaultVersionRejectsTamperedFile(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	path := filepath.Join(home, "default-version")
 	if err := os.WriteFile(path, []byte("17\necho compromised"), 0o600); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestReadDefaultVersionRejectsTamperedFile(t *testing.T) {
 
 func TestDefaultAcceptsDiscoveredJDK(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
+	t.Setenv("JAVMS_HOME", home)
 	cleanup := setupMockLs()
 	t.Cleanup(cleanup)
 	mockLsResult = []discovery.JDK{{Identifier: "ubuntu-system@21", Version: "21.0.4", Source: "system", Path: filepath.Join(t.TempDir(), "java-21-openjdk")}}

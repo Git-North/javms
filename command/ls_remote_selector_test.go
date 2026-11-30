@@ -15,7 +15,7 @@ import (
 
 func remoteCatalog(t *testing.T) *distributionsClient {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	var packages []discoapi.Package
 	for _, p := range []struct{ distribution, version string }{
 		{"temurin", "17.0.12"}, {"temurin", "21.0.4"}, {"temurin", "25.0.1"}, {"zulu", "21.0.5"}, {"zulu", "25.0.2"},
@@ -105,7 +105,7 @@ func TestLsRemoteDistributionFlagIsDeprecated(t *testing.T) {
 		if err != nil || strings.Join(identifiers(out), " ") != "zulu@25" {
 			t.Fatalf("ls-remote %q = %q, %v, want zulu@25", args, out, err)
 		}
-		if strings.Count(logs, "deprecated") != 1 || !strings.Contains(logs, "javm ls-remote zulu@25") {
+		if strings.Count(logs, "deprecated") != 1 || !strings.Contains(logs, "javms ls-remote zulu@25") {
 			t.Fatalf("logs = %q, want one deprecation warning showing the new form", logs)
 		}
 	}
@@ -121,7 +121,7 @@ func TestInstallRequiresVersion(t *testing.T) {
 			client := remoteCatalog(t)
 			destination := filepath.Join(t.TempDir(), "jdk")
 			_, err := runInstall(context.Background(), client, selector, destination)
-			if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), `use "zulu@<version>"`) || !strings.Contains(err.Error(), "javm ls-remote zulu") {
+			if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), `use "zulu@<version>"`) || !strings.Contains(err.Error(), "javms ls-remote zulu") {
 				t.Fatalf("install %s error = %v, want a usage error asking for a version", selector, err)
 			}
 			if client.infoID != "" {

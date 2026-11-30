@@ -15,12 +15,12 @@ import (
 func linkedAndDiscovered(t *testing.T) []discovery.JDK {
 	t.Helper()
 	skipWithoutSymlinks(t)
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	realDir := filepath.Join(t.TempDir(), "jdks", "temurin-21.0.4")
 	if err := os.MkdirAll(realDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(os.Getenv("JAVM_HOME"), "jdk", "system@21.0.4")
+	link := filepath.Join(os.Getenv("JAVMS_HOME"), "jdk", "system@21.0.4")
 	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func linkedAndDiscovered(t *testing.T) []discovery.JDK {
 		t.Fatal(err)
 	}
 	return []discovery.JDK{
-		{Identifier: "system@21.0.4", Version: "21.0.4", Vendor: "Eclipse Adoptium", Architecture: "x64", Source: "javm", Path: link},
+		{Identifier: "system@21.0.4", Version: "21.0.4", Vendor: "Eclipse Adoptium", Architecture: "x64", Source: "javms", Path: link},
 		{Identifier: "eclipse-adoptium-intellij@21", Version: "21.0.4", Vendor: "Eclipse Adoptium", Architecture: "x64", Source: "intellij", Path: realDir},
 	}
 }
@@ -52,7 +52,7 @@ func TestLsShowsLinkedAndDiscoveredJDKOnce(t *testing.T) {
 
 	out := runLs(t)
 	rows := parseLsOutput(t, out)
-	if len(rows) != 1 || rows[0].name != "system@21.0.4" || rows[0].source != "javm" {
+	if len(rows) != 1 || rows[0].name != "system@21.0.4" || rows[0].source != "javms" {
 		t.Fatalf("ls rows = %+v, want one system@21.0.4 row:\n%s", rows, out)
 	}
 	if !listsName(rows[0].selectedBy, "eclipse-adoptium-intellij@21") {
@@ -105,18 +105,18 @@ func TestLsGroupsMacOSBundleAndContentsHome(t *testing.T) {
 func TestLsPrefersManagedJDKAndListsLinkName(t *testing.T) {
 	t.Cleanup(setupMockLs())
 	skipWithoutSymlinks(t)
-	t.Setenv("JAVM_HOME", t.TempDir())
-	managed := filepath.Join(os.Getenv("JAVM_HOME"), "jdk", "temurin@21.0.4")
+	t.Setenv("JAVMS_HOME", t.TempDir())
+	managed := filepath.Join(os.Getenv("JAVMS_HOME"), "jdk", "temurin@21.0.4")
 	if err := os.MkdirAll(managed, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(os.Getenv("JAVM_HOME"), "jdk", "system@21.0.4")
+	link := filepath.Join(os.Getenv("JAVMS_HOME"), "jdk", "system@21.0.4")
 	if err := os.Symlink(managed, link); err != nil {
 		t.Fatal(err)
 	}
 	mockLsResult = []discovery.JDK{
-		{Identifier: "system@21.0.4", Version: "21.0.4", Source: "javm", Path: link},
-		{Identifier: "temurin@21.0.4", Version: "21.0.4", Source: "javm", Path: managed},
+		{Identifier: "system@21.0.4", Version: "21.0.4", Source: "javms", Path: link},
+		{Identifier: "temurin@21.0.4", Version: "21.0.4", Source: "javms", Path: managed},
 	}
 
 	out := runLs(t)

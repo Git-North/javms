@@ -52,7 +52,7 @@ func TestUpdateAllSkipsDistributionNoLongerOffered(t *testing.T) {
 func TestUpdateExplicitUnknownDistributionIsUsageError(t *testing.T) {
 	client := goneDistributionFixture(t)
 	err := runUpdate(context.Background(), client, &bytes.Buffer{}, "gone@17", updateOptions{})
-	if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), `unknown distribution "gone"`) || !strings.Contains(err.Error(), "javm ls-distributions") {
+	if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), `unknown distribution "gone"`) || !strings.Contains(err.Error(), "javms ls-distributions") {
 		t.Fatalf("update gone@17 error = %v, want a usage error with the hint", err)
 	}
 }

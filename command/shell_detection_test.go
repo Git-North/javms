@@ -16,7 +16,7 @@ func TestDetectShellFromEnvironment(t *testing.T) {
 			goos:    "linux",
 			env:     map[string]string{"SHELL": "/bin/bash"},
 			want:    "Bash",
-			command: `eval "$(javm init bash)"`,
+			command: `eval "$(javms init bash)"`,
 			found:   true,
 		},
 		{
@@ -24,7 +24,7 @@ func TestDetectShellFromEnvironment(t *testing.T) {
 			goos:    "darwin",
 			env:     map[string]string{"SHELL": "zsh"},
 			want:    "Zsh",
-			command: `eval "$(javm init zsh)"`,
+			command: `eval "$(javms init zsh)"`,
 			found:   true,
 		},
 		{

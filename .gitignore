@@ -1,4 +1,6 @@
 /javm
+/javms
+/javms.exe
 coverage.html
 dist/
 .tmp

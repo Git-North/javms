@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const fakeEnvironmentFile = "JAVM_TEST_FAKE_ENVIRONMENT_FILE"
+const fakeEnvironmentFile = "JAVMS_TEST_FAKE_ENVIRONMENT_FILE"
 
 // The test binary doubles as the javm executable that the wrapper runs: it
 // writes the chosen --fd3 content and exits.
@@ -40,7 +40,7 @@ type cmdWrapperResult struct {
 
 func runCmdWrapper(t *testing.T, records string, defaultInitialized bool, args string) cmdWrapperResult {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func runCmdWrapper(t *testing.T, records string, defaultInitialized bool, args s
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	wrapper := filepath.Join(dir, "javm.cmd")
+	wrapper := filepath.Join(dir, "javms.cmd")
 	if err := os.WriteFile(wrapper, script.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func runCmdWrapper(t *testing.T, records string, defaultInitialized bool, args s
 		fakeEnvironmentFile + "=" + base64.StdEncoding.EncodeToString([]byte(records)),
 	}
 	if defaultInitialized {
-		env = append(env, "_JAVM_DEFAULT_INITIALIZED=1")
+		env = append(env, "_JAVMS_DEFAULT_INITIALIZED=1")
 	}
 	command.Env = env
 	var stdout, stderr bytes.Buffer
@@ -111,14 +111,14 @@ func TestCmdWrapperAppliesEnvironmentRecords(t *testing.T) {
 		{
 			name: "complete file",
 			records: "SET\tPATH\tC:\\jdk21\\bin;" + originalPath + "\nSET\tJAVA_HOME\tC:\\jdk21\n" +
-				"SET\tJAVM_ACTIVE_JAVA_HOME\tC:\\jdk21\nSET\tJAVA_HOME_BEFORE_JAVM\tC:\\original-java\n",
+				"SET\tJAVMS_ACTIVE_JAVA_HOME\tC:\\jdk21\nSET\tJAVA_HOME_BEFORE_JAVMS\tC:\\original-java\n",
 			defaultInitialized: true, args: "use 21",
 			want: cmdWrapperResult{exit: "0", path: `C:\jdk21\bin;` + originalPath, javaHome: `C:\jdk21`},
 		},
 		{
 			name: "empty file", defaultInitialized: true, args: "use 21",
 			want: cmdWrapperResult{exit: "1", path: originalPath, javaHome: `C:\original-java`,
-				stderr: "javm: environment update file is incomplete."},
+				stderr: "javms: environment update file is incomplete."},
 		},
 		{
 			name: "no JAVA_HOME record", records: "SET\tPATH\tC:\\other\n",

@@ -15,7 +15,7 @@ import (
 
 func setupUninstallPins(t *testing.T, jdks map[string]string, pins map[string]string) {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	original := lsFunc
 	lsFunc = func(ctx context.Context) ([]discovery.JDK, error) {
 		return discovery.NewJavmSource().DiscoverManaged(ctx)
@@ -123,7 +123,7 @@ func TestUninstallWarnsWhenDefaultStopsResolving(t *testing.T) {
 		map[string]string{"default-version": "21"}, "21")
 	assertExists(t, "temurin@21.0.4", false)
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "default version 21 no longer matches an installed JDK") ||
-		!strings.Contains(warnings[0], "javm default <version>") {
+		!strings.Contains(warnings[0], "javms default <version>") {
 		t.Fatalf("warnings = %q, want one about the default", warnings)
 	}
 }
@@ -140,7 +140,7 @@ func TestUninstallWarnsWhenAliasStopsResolving(t *testing.T) {
 	warnings := uninstallWithPins(t, map[string]string{"temurin@21.0.4": "21.0.4+7"},
 		map[string]string{"work.alias": "21"}, "21")
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "alias work (21) no longer matches an installed JDK") ||
-		!strings.Contains(warnings[0], "javm alias work <version>") || !strings.Contains(warnings[0], "javm unalias work") {
+		!strings.Contains(warnings[0], "javms alias work <version>") || !strings.Contains(warnings[0], "javms unalias work") {
 		t.Fatalf("warnings = %q, want one about alias work", warnings)
 	}
 }

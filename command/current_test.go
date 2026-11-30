@@ -19,8 +19,8 @@ import (
 func isolateCurrentEnvironment(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("JAVM_HOME", home)
-	for _, key := range []string{"JAVM_ACTIVE_JAVA_HOME", "JAVA_HOME_BEFORE_JAVM", "JAVA_HOME", "PATH"} {
+	t.Setenv("JAVMS_HOME", home)
+	for _, key := range []string{"JAVMS_ACTIVE_JAVA_HOME", "JAVA_HOME_BEFORE_JAVMS", "JAVA_HOME", "PATH"} {
 		t.Setenv(key, "")
 		os.Unsetenv(key)
 	}
@@ -84,18 +84,18 @@ func TestCurrentReportsActiveJDK(t *testing.T) {
 			setup: func(t *testing.T, javmHome string) {
 				root := filepath.Join(javmHome, "jdk", "temurin@21.0.4")
 				makeFakeJDK(t, root, false)
-				mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.4", Source: "javm", Path: root}}
-				t.Setenv("JAVM_ACTIVE_JAVA_HOME", root)
+				mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.4", Source: "javms", Path: root}}
+				t.Setenv("JAVMS_ACTIVE_JAVA_HOME", root)
 			},
 			want: "temurin@21.0.4",
 		},
 		{
-			name: "discovered JDK outside JAVM_HOME through the marker",
+			name: "discovered JDK outside JAVMS_HOME through the marker",
 			setup: func(t *testing.T, _ string) {
 				root := filepath.Join(t.TempDir(), "java-21-openjdk-amd64")
 				makeFakeJDK(t, root, false)
 				mockLsResult = []discovery.JDK{{Identifier: "ubuntu-system@21", Source: "system", Path: root}}
-				t.Setenv("JAVM_ACTIVE_JAVA_HOME", root)
+				t.Setenv("JAVMS_ACTIVE_JAVA_HOME", root)
 			},
 			want: "ubuntu-system@21",
 		},
@@ -104,8 +104,8 @@ func TestCurrentReportsActiveJDK(t *testing.T) {
 			setup: func(t *testing.T, javmHome string) {
 				root := filepath.Join(javmHome, "jdk", "zulu@21.0.4")
 				home := makeFakeJDK(t, root, true)
-				mockLsResult = []discovery.JDK{{Identifier: "zulu@21.0.4", Source: "javm", Path: root}}
-				t.Setenv("JAVM_ACTIVE_JAVA_HOME", home)
+				mockLsResult = []discovery.JDK{{Identifier: "zulu@21.0.4", Source: "javms", Path: root}}
+				t.Setenv("JAVMS_ACTIVE_JAVA_HOME", home)
 			},
 			want: "zulu@21.0.4",
 		},
@@ -114,14 +114,14 @@ func TestCurrentReportsActiveJDK(t *testing.T) {
 			setup: func(t *testing.T, javmHome string) {
 				root := filepath.Join(javmHome, "jdk", "zulu@21.0.4")
 				home := makeFakeJDK(t, root, true)
-				mockLsResult = []discovery.JDK{{Identifier: "zulu@21.0.4", Source: "javm", Path: root}}
+				mockLsResult = []discovery.JDK{{Identifier: "zulu@21.0.4", Source: "javms", Path: root}}
 				lookPath = func(string) (string, error) { return fakeJavaPath(home), nil }
 			},
 			want: "zulu@21.0.4",
 		},
 		{
 			// A javm link and the discovered JDK it points to share a home.
-			name: "javm link preferred over discovered JDK with the same home",
+			name: "javms link preferred over discovered JDK with the same home",
 			setup: func(t *testing.T, javmHome string) {
 				if runtime.GOOS == "windows" {
 					t.Skip("creating symlinks requires privileges on Windows")
@@ -137,9 +137,9 @@ func TestCurrentReportsActiveJDK(t *testing.T) {
 				}
 				mockLsResult = []discovery.JDK{
 					{Identifier: "ubuntu-system@21", Source: "system", Path: target},
-					{Identifier: "system@21", Source: "javm", Path: link},
+					{Identifier: "system@21", Source: "javms", Path: link},
 				}
-				t.Setenv("JAVM_ACTIVE_JAVA_HOME", target)
+				t.Setenv("JAVMS_ACTIVE_JAVA_HOME", target)
 			},
 			want: "system@21",
 		},
@@ -199,7 +199,7 @@ func TestCurrentFailsWhenNoKnownJDKIsActive(t *testing.T) {
 			name: "marker names a home no JDK matches",
 			setup: func(t *testing.T) string {
 				gone := filepath.Join(t.TempDir(), "uninstalled-jdk")
-				t.Setenv("JAVM_ACTIVE_JAVA_HOME", gone)
+				t.Setenv("JAVMS_ACTIVE_JAVA_HOME", gone)
 				return gone
 			},
 			wantMessage: func(path string) string { return path },
@@ -207,7 +207,7 @@ func TestCurrentFailsWhenNoKnownJDKIsActive(t *testing.T) {
 		{
 			name:        "no java on PATH",
 			setup:       func(*testing.T) string { return "" },
-			wantMessage: func(string) string { return "no JDK known to javm is active in this shell" },
+			wantMessage: func(string) string { return "no JDK known to javms is active in this shell" },
 		},
 		{
 			name: "java on PATH matches no JDK",
@@ -229,7 +229,7 @@ func TestCurrentFailsWhenNoKnownJDKIsActive(t *testing.T) {
 			javmHome := isolateCurrentEnvironment(t)
 			root := filepath.Join(javmHome, "jdk", "temurin@21.0.4")
 			makeFakeJDK(t, root, false)
-			mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.4", Source: "javm", Path: root}}
+			mockLsResult = []discovery.JDK{{Identifier: "temurin@21.0.4", Source: "javms", Path: root}}
 			path := tt.setup(t)
 
 			got, err := runCurrent(t)

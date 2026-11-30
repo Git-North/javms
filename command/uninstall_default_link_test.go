@@ -19,7 +19,7 @@ import (
 func discoveredAndManaged21(t *testing.T, managed map[string]string, pins map[string]string) string {
 	t.Helper()
 	skipWithoutSymlinks(t)
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)

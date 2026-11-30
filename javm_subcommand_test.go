@@ -10,7 +10,7 @@ func TestUnknownSubcommandIsUsageError(t *testing.T) {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			isolatedWorkspace(t)
 			stdout, stderr, code := executeRoot(t, args...)
-			path := "javm"
+			path := "javms"
 			if len(args) > 1 {
 				path += " " + args[0]
 			}

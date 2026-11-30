@@ -81,7 +81,7 @@ func assertExists(t *testing.T, identifier string, want bool) {
 
 func temurinUpdateFixture(t *testing.T) *updateClient {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@25.0.4", "25.0.4+7", "old")
 	return &updateClient{
 		packages: []discoapi.Package{
@@ -93,7 +93,7 @@ func temurinUpdateFixture(t *testing.T) *updateClient {
 }
 
 func TestUpdateReplacesZuluRebuildInPlace(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "zulu@25.0.5", "25.0.5+8", "old")
 	client := &updateClient{
 		packages: []discoapi.Package{
@@ -212,7 +212,7 @@ func TestUpdateAllInstalledLines(t *testing.T) {
 }
 
 func TestUpdateRequiresInstalledJDK(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	err := runUpdate(context.Background(), &updateClient{}, &bytes.Buffer{}, "zulu@21", updateOptions{})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("runUpdate() error = %v, want ErrNotFound", err)
@@ -221,7 +221,7 @@ func TestUpdateRequiresInstalledJDK(t *testing.T) {
 
 func runUpdateCommand(t *testing.T, client *updateClient, args ...string) string {
 	t.Helper()
-	root := &cobra.Command{Use: "javm"}
+	root := &cobra.Command{Use: "javms"}
 	root.AddCommand(NewUpdateCommand(client))
 	var out bytes.Buffer
 	root.SetOut(&out)
@@ -298,7 +298,7 @@ func TestUpdateComparesBuildsMissingFromDiscoAPI(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("JAVM_HOME", t.TempDir())
+			t.Setenv("JAVMS_HOME", t.TempDir())
 			writeManagedJDK(t, tt.identifier, tt.installed, "old")
 			client := &updateClient{packages: []discoapi.Package{
 				{Id: "new", JavaVersion: "25.0.5+8", Distribution: "temurin", DistributionVersion: "25.0.5"},
@@ -340,7 +340,7 @@ func TestUpdateKeepsBuildHeldByDefaultVersion(t *testing.T) {
 }
 
 func TestUpdateWithoutManagedJDKs(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	var out bytes.Buffer
 	if err := runUpdate(context.Background(), &updateClient{}, &out, "", updateOptions{}); err != nil {
 		t.Fatalf("runUpdate() error = %v", err)
@@ -354,7 +354,7 @@ func TestRemoveManagedJDKRefusesSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	target := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(cfg.Dir(), "jdk"), 0o755); err != nil {
 		t.Fatal(err)

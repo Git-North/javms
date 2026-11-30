@@ -31,8 +31,8 @@ func NewAliasCommand() *cobra.Command {
 			}
 			return setAliasCommand(cmd, args[0], strings.TrimSpace(args[1]))
 		},
-		Example: "  javm alias work temurin@21\n" +
-			"  javm alias work # show the selector bound to an alias",
+		Example: "  javms alias work temurin@21\n" +
+			"  javms alias work # show the selector bound to an alias",
 	}
 }
 
@@ -61,7 +61,7 @@ func setAliasCommand(cmd *cobra.Command, name, selector string) error {
 		return err
 	}
 	if name == "default" {
-		return UsageError(errors.New("'default' is reserved; set the default with 'javm default <selector>'"))
+		return UsageError(errors.New("'default' is reserved; set the default with 'javms default <selector>'"))
 	}
 	if aliasNameIsSelector(name) {
 		return UsageError(fmt.Errorf("alias name %q looks like a version selector and would hide it; choose another name, such as %q", name, "java"+name))

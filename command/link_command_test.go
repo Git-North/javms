@@ -23,7 +23,7 @@ func skipWithoutSymlinks(t *testing.T) {
 	}
 }
 
-// externalJDK creates a JDK outside JAVM_HOME whose release file reports version.
+// externalJDK creates a JDK outside JAVMS_HOME whose release file reports version.
 func externalJDK(t *testing.T, parent, version string) string {
 	t.Helper()
 	root := filepath.Join(parent, "jdk-"+version)
@@ -42,10 +42,10 @@ func externalJDK(t *testing.T, parent, version string) string {
 	return root
 }
 
-// linkTestHome isolates JAVM_HOME and limits discovery to javm's own JDKs and links.
+// linkTestHome isolates JAVMS_HOME and limits discovery to javm's own JDKs and links.
 func linkTestHome(t *testing.T) {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	original := lsFunc
 	lsFunc = func(ctx context.Context) ([]discovery.JDK, error) {
 		return discovery.NewJavmSource().Discover(ctx)
@@ -135,7 +135,7 @@ func TestLinkSamePathIsNoOpAndOtherPathIsRefused(t *testing.T) {
 	other := externalJDK(t, t.TempDir(), "21.0.4")
 	_, err := runLinkCommand(t, NewLinkCommand(), other)
 	if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), dir) || !strings.Contains(err.Error(), "--name") ||
-		!strings.Contains(err.Error(), "javm unlink system@21.0.4") || strings.Contains(err.Error(), "file exists") {
+		!strings.Contains(err.Error(), "javms unlink system@21.0.4") || strings.Contains(err.Error(), "file exists") {
 		t.Fatalf("link of another path error = %v, want a usage error naming %s", err, dir)
 	}
 	linkPointsAt(t, "system@21.0.4", dir)
@@ -161,7 +161,7 @@ func TestLinkRejectsRemovedForms(t *testing.T) {
 	if _, err := runLinkCommand(t, NewLinkCommand()); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "a JDK path is required") {
 		t.Fatalf("link error = %v, want a usage error asking for a path", err)
 	}
-	if _, err := runLinkCommand(t, NewLinkCommand(), "system@21.0.4"); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javm which system@21.0.4") {
+	if _, err := runLinkCommand(t, NewLinkCommand(), "system@21.0.4"); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javms which system@21.0.4") {
 		t.Fatalf("link system@21.0.4 error = %v, want a usage error suggesting which", err)
 	}
 }
@@ -210,10 +210,10 @@ func TestUnlinkRefusesAmbiguousPathAndUnknownNames(t *testing.T) {
 	linkPointsAt(t, "system@21-a", dir)
 	linkPointsAt(t, "system@21-b", dir)
 
-	if _, err := runLinkCommand(t, NewUnlinkCommand(), "99"); !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "javm ls") {
-		t.Fatalf("unlink 99 error = %v, want not found suggesting 'javm ls'", err)
+	if _, err := runLinkCommand(t, NewUnlinkCommand(), "99"); !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "javms ls") {
+		t.Fatalf("unlink 99 error = %v, want not found suggesting 'javms ls'", err)
 	}
-	if _, err := runLinkCommand(t, NewUnlinkCommand(), "temurin@21.0.4"); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javm uninstall temurin@21.0.4") {
+	if _, err := runLinkCommand(t, NewUnlinkCommand(), "temurin@21.0.4"); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javms uninstall temurin@21.0.4") {
 		t.Fatalf("unlink temurin@21.0.4 error = %v, want a usage error pointing at uninstall", err)
 	}
 	assertExists(t, "temurin@21.0.4", true)
@@ -227,7 +227,7 @@ func TestUninstallPointsAtUnlinkForSystemLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := runLinkCommand(t, NewUninstallCommand(), "21")
-	if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javm unlink system@21.0.4") {
+	if !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "javms unlink system@21.0.4") {
 		t.Fatalf("uninstall 21 error = %v, want a usage error pointing at unlink", err)
 	}
 	linkPointsAt(t, "system@21.0.4", dir)

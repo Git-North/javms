@@ -91,7 +91,7 @@ func temurinAndZulu() *fakeDisco {
 
 func runDiscoCommand(t *testing.T, cmd *cobra.Command, args ...string) (string, error) {
 	t.Helper()
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 	cmd.SetErr(&bytes.Buffer{})
@@ -108,7 +108,7 @@ func assertUnknownDistribution(t *testing.T, err error, name, hint string) {
 		text = err.Error()
 	}
 	if !errors.Is(err, ErrUsage) || !strings.Contains(text, `unknown distribution "`+name+`"`) ||
-		!strings.Contains(text, "javm ls-distributions") || !strings.Contains(text, hint) || strings.Contains(text, "network error") {
+		!strings.Contains(text, "javms ls-distributions") || !strings.Contains(text, hint) || strings.Contains(text, "network error") {
 		t.Fatalf("error = %v, want the unknown distribution usage error%s", err, hint)
 	}
 }

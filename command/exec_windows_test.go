@@ -44,16 +44,16 @@ func TestExecWindowsRunsBatchWrappers(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			t.Setenv("JAVM_HOME", home)
+			t.Setenv("JAVMS_HOME", home)
 			t.Setenv("PATH", bin)
 			t.Setenv("PATHEXT", extension)
-			t.Setenv("JAVM_EXEC_ARGUMENT_HELPER", "1")
+			t.Setenv("JAVMS_EXEC_ARGUMENT_HELPER", "1")
 			cleanup := setupMockLs()
 			t.Cleanup(cleanup)
 			mockLsResult = []discovery.JDK{{
 				Identifier: "temurin@21.0.1",
 				Version:    "21.0.1",
-				Source:     "javm",
+				Source:     "javms",
 				Path:       root,
 			}}
 
@@ -75,7 +75,7 @@ func TestExecWindowsRunsBatchWrappers(t *testing.T) {
 }
 
 func TestExecWindowsArgumentHelper(t *testing.T) {
-	if os.Getenv("JAVM_EXEC_ARGUMENT_HELPER") != "1" {
+	if os.Getenv("JAVMS_EXEC_ARGUMENT_HELPER") != "1" {
 		t.Skip("helper mode")
 	}
 

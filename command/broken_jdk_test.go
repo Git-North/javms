@@ -65,7 +65,7 @@ func brokenJDKWarnings(logs *bytes.Buffer) int {
 }
 
 func TestLsManagedSkipsBrokenJDKAndWarnsOnce(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeManagedJDK(t, "temurin@25.0.4", "25.0.4+7", "ok")
 	writeBrokenManagedJDK(t, "temurin@21.0.4")
 	ctx, logs := contextWithLogBuffer(context.Background())
@@ -85,7 +85,7 @@ func TestLsManagedSkipsBrokenJDKAndWarnsOnce(t *testing.T) {
 }
 
 func TestLsManagedReturnsCancellation(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeBrokenManagedJDK(t, "temurin@21.0.4")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -95,7 +95,7 @@ func TestLsManagedReturnsCancellation(t *testing.T) {
 }
 
 func TestInstallSucceedsNextToBrokenJDK(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeBrokenManagedJDK(t, "temurin@21.0.4")
 	client := &updateClient{
 		packages: []discoapi.Package{{Id: "17", JavaVersion: "17.0.12+7", Distribution: "temurin", DistributionVersion: "17.0.12"}},
@@ -117,7 +117,7 @@ func TestInstallSucceedsNextToBrokenJDK(t *testing.T) {
 }
 
 func TestInstallNamesBrokenDestination(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	broken := writeBrokenManagedJDK(t, "temurin@21.0.4")
 	client := &updateClient{
 		packages: []discoapi.Package{{Id: "21", JavaVersion: "21.0.4+7", Distribution: "temurin", DistributionVersion: "21.0.4"}},
@@ -128,7 +128,7 @@ func TestInstallNamesBrokenDestination(t *testing.T) {
 	if err == nil {
 		t.Fatal("runInstall replaced or accepted a broken JDK directory")
 	}
-	for _, want := range []string{broken, "javm uninstall temurin@21.0.4"} {
+	for _, want := range []string{broken, "javms uninstall temurin@21.0.4"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("error %q does not mention %q", err, want)
 		}
@@ -164,7 +164,7 @@ func runUninstall(t *testing.T, selector string) error {
 }
 
 func TestUninstallRemovesBrokenJDKByExactName(t *testing.T) {
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	writeBrokenManagedJDK(t, "temurin@21.0.4")
 
 	// A selector only resolves validated JDKs; the exact directory name is
@@ -184,7 +184,7 @@ func TestUninstallStillRefusesLinksAndSystemNames(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symlinks requires privileges on Windows")
 	}
-	t.Setenv("JAVM_HOME", t.TempDir())
+	t.Setenv("JAVMS_HOME", t.TempDir())
 	target := writeBrokenManagedJDK(t, "temurin@21.0.4")
 	link := filepath.Join(cfg.Dir(), "jdk", "temurin@22.0.1")
 	if err := os.Symlink(target, link); err != nil {

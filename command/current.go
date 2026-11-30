@@ -24,7 +24,7 @@ var (
 	javaHomeRunner    discovery.Runner = discovery.ExecRunner{}
 )
 
-var errNoActiveJDK = errors.New("no JDK known to javm is active in this shell")
+var errNoActiveJDK = errors.New("no JDK known to javms is active in this shell")
 
 func NewCurrentCommand() *cobra.Command {
 	return &cobra.Command{
@@ -77,7 +77,7 @@ func current(ctx context.Context) (string, error) {
 		return jdk.Identifier, nil
 	}
 	if fromMarker {
-		return "", NotFoundError(fmt.Errorf("javm activated %s, which is no longer a known JDK", sanitizeTerminalText(home)))
+		return "", NotFoundError(fmt.Errorf("javms activated %s, which is no longer a known JDK", sanitizeTerminalText(home)))
 	}
 	if launcher {
 		return "", NotFoundError(fmt.Errorf("%w (java on PATH is the macOS launcher %s, which runs %s)", errNoActiveJDK, macOSJavaLauncher, sanitizeTerminalText(home)))
@@ -114,7 +114,7 @@ func jdkWithHome(jdks []discovery.JDK, home string) (discovery.JDK, bool) {
 		if !sameHome(canonicalHome(jdk.Path), want) && !sameHome(canonicalHome(filepath.Join(jdk.Path, "Contents", "Home")), want) {
 			continue
 		}
-		if jdk.Source == "javm" {
+		if jdk.Source == "javms" {
 			return jdk, true
 		}
 		if !found {
