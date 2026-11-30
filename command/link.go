@@ -184,6 +184,9 @@ func NewUnlinkCommand() *cobra.Command {
 // linkJDK creates jdk/system@<version> for the JDK at dir. Linking the same
 // path again is a no-op; a different path under the same name is refused.
 func linkJDK(ctx context.Context, dir, name string) error {
+	if err := refuseSwitchLink(dir); err != nil {
+		return err
+	}
 	if err := assertJavaDistribution(dir, runtime.GOOS); err != nil {
 		return err
 	}
@@ -323,6 +326,7 @@ func removeSystemLink(ctx context.Context, identifier string) error {
 		return err
 	}
 	loggerFromContext(ctx).Info("Removed link " + sanitizeTerminalText(identifier))
+	warnIfSwitchBroke(ctx)
 	warnCacheInvalidation(ctx)
 	return nil
 }

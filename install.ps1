@@ -152,7 +152,14 @@ function Verify-Attestation([string]$ArtifactPath) {
     Write-Host "Attestation OK."
 }
 
+# `javms switch` needs javms-link.exe next to javms.exe. Why check first: a partial install would leave
+# switch broken, or next to an older helper. [Claude, 2026-11-30]
 function Install-To-Final {
+    foreach ($binary in @("javms.exe", "javms-link.exe")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $tempExtractDir $binary) -PathType Leaf)) {
+            Write-Error "Binary '$binary' not found in extracted files. Nothing was installed."
+        }
+    }
     Write-Host "Installing to $installDir ..."
     Copy-Item -Path (Join-Path $tempExtractDir '*') -Destination $installDir -Recurse -Force
 }

@@ -222,6 +222,7 @@ func (u updater) updateOne(ctx context.Context, target string) (bool, error) {
 	if err != nil {
 		return true, err
 	}
+	holders = addSwitchHolder(ctx, holders, current.Identifier)
 	if len(holders) > 0 {
 		loggerFromContext(ctx).Infof("Keeping %s: still selected by %s", current.Identifier, strings.Join(holders, ", "))
 		return true, nil

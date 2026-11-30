@@ -7,12 +7,23 @@ What the fork changes: the program is called `javms`, its environment variables 
 are not read), and it keeps its data in its own `javms` folder, so it can be installed next to upstream javm without
 sharing state.
 
-There is no javms release yet, so build it from source with Go 1.27 or newer:
+**What `javms switch` does:** `javms switch 21` changes the JDK of every shell set up for javms, including open ones that
+were started after the first switch (Windows: opened after it). The choice is stored on disk, so it is still in place
+after a restart. `javms use` still overrides a single shell. It has limits, listed
+under [Switch the JDK everywhere](#switch-the-jdk-everywhere).
+
+**Reporting problems:** do not report problems with javms to upstream. For security reports, see
+[SECURITY.md](SECURITY.md).
+
+There is no javms release yet, so build it from source with Go 1.27 or newer, and with Rust for `javms-link`, the
+helper that `javms switch` needs next to `javms`:
 
 ```sh
 git clone https://github.com/Git-North/javms
 cd javms
 go build -o javms .
+cargo build --release --locked --manifest-path rust/javms-link/Cargo.toml
+cp rust/javms-link/target/release/javms-link .
 ./javms --help
 ```
 
@@ -20,6 +31,65 @@ go build -o javms .
 setup, run `javms init <shell>` where upstream's text below says `javm init <shell>`.
 
 Merging upstream is described in [FORK.md](FORK.md).
+
+## Switch the JDK everywhere
+
+```sh
+javms switch 21       # every shell on the switch now uses this JDK; without a selector, .java-version is read
+javms switch --show   # which JDK is switched on
+javms switch --off    # remove the switch
+```
+
+`switch` points one stable link, `current` in the javms data folder, at the Java home of an installed or discovered
+JDK. It is a symlink on macOS and Linux and a directory junction on Windows. Shells keep the link's path in
+`JAVA_HOME` and its `bin` first on `PATH`, so they follow when the link changes.
+
+**macOS and Linux:** add the init line to your shell profile, after any other line that sets `JAVA_HOME` or `PATH`:
+`eval "$(javms init bash)"`, `eval "$(javms init zsh)"`, `javms init fish | source` or `iex "$(javms init pwsh)"`.
+Nushell runs a saved script, so generate it again with `javms init nu` after your first switch.
+
+**Windows:** `switch` also sets your user variables `JAVA_HOME` and `Path`; it needs no admin rights. Consoles opened
+before the first switch need to be reopened. `javms switch` shows the `JAVA_HOME` it replaced, and `--off` removes the
+variables without bringing that value back.
+
+**Rules:**
+
+- While a switch is on, new shells follow it and `javms default` is not applied. `javms switch --off` brings the
+  default back. Without a switch, `javms init` behaves as before, so nothing changes if you never run `switch`.
+- `javms use` overrides one shell, and a later `switch` leaves that shell alone. If the shell was on the link,
+  `javms deactivate` returns to it. A new shell, including one started from a shell with `use`, starts on the link,
+  as it does with a default.
+- `switch` stores one exact JDK, not the selector. `javms update` keeps that build and says so; run
+  `javms switch <selector>` again to move to the new one. `javms uninstall` and `javms unlink` do not refuse to remove
+  it, but warn that shells on the switch now have no Java.
+
+**Limits:**
+
+- On macOS and Linux, shells started before the first switch do not follow it. Open new ones once.
+- After `--off`, shells that were already open still have `JAVA_HOME` set to the removed link. Open new ones.
+- GUI apps and services do not read shell profiles, so on macOS (Dock, Finder) and on Linux desktops `switch` does
+  not reach them. If you give an app the link's path by hand, whether it follows later switches depends on whether it
+  keeps that path or resolves it; no app was tested.
+- Running programs are not moved to the new JDK. On macOS, a JVM started through the link records the JDK's real path
+  as `java.home`; on Linux and Windows this was not checked.
+- On Windows, a Java on the machine `Path` (some installers add one) comes before your user `Path` and keeps winning
+  for plain `java`. `switch` warns about it; removing it needs admin rights.
+
+`switch` was tried by hand on macOS with zsh, bash, fish and PowerShell, not with Nushell, and not yet on Linux.
+`javms-ci.yml` has a smoke test for the Windows code; until it has passed there, treat Windows as untested. It has
+not been tried on a person's Windows machine, and Command Prompt was not tried.
+
+`javms-link` is looked for next to the `javms` program, following symlinks to it, and then on `PATH`. `switch` ends
+with javms's usual exit codes:
+
+| Code | When |
+|---|---|
+| 0 | Success. |
+| 1 | `javms-link` is missing or speaks another version, or it could not do the job: a file or registry error, a JDK without `bin/java`, something other than a link at the link path, a failed restore (the message says what is left where), or a Windows user variable it will not rewrite. |
+| 2 | Bad command line, no selector and no `.java-version`, or a data folder path the link cannot use (Windows: `;`, `%` or `"`). |
+| 3 | No installed JDK matches; `--show` when nothing is switched on or the switched JDK is gone. |
+
+The helper's own contract is in [rust/javms-link/README.md](rust/javms-link/README.md).
 
 ## Upstream README
 

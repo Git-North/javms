@@ -25,6 +25,7 @@ func NewUninstallCommand() *cobra.Command {
 				return UsageError(fmt.Errorf("link to system JDK can only be removed with 'unlink' (e.g. 'javms unlink %s')", sanitizeTerminalText(args[0])))
 			}
 			pins := resolvePins(cmd.Context())
+			defer warnIfSwitchBroke(cmd.Context()) // Deferred: a failed removal can also break it. [Claude, 2026-11-30]
 			removed, err := uninstall(cmd.Context(), args[0])
 			if err != nil {
 				return err

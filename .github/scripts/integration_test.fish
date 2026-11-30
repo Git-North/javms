@@ -1,9 +1,9 @@
 #!/usr/bin/env fish
-# Intended to be *sourced* after: javm init fish | source
+# Intended to be *sourced* after: javms init fish | source
 # Example:
 #   set -gx PATH "$HOME/.local/bin" $PATH
-#   eval (javm init fish)
-#   source .github/scripts/javm_integration_common.fish
+#   eval (javms init fish)
+#   source .github/scripts/javms_integration_common.fish
 #
 # Optional: set -gx JAVA_VERSION 21
 
@@ -12,24 +12,24 @@ if not set -q JAVA_VERSION
 end
 
 echo ">>> Exercising discovery/ls-remote"
-javm ls-remote 21
-javm ls --details
+javms ls-remote 21
+javms ls --details
 
 echo ">>> Installing JDK $JAVA_VERSION (idempotent)"
-javm install $JAVA_VERSION
+javms install $JAVA_VERSION
 
-# deactivate must restore this value. Clear JAVA_HOME_BEFORE_JAVM so a value
+# deactivate must restore this value. Clear JAVA_HOME_BEFORE_JAVMS so a value
 # left by an earlier use cannot take its place.
-set -l ORIGINAL_JAVA_HOME /javm-ci/original-java-home
+set -l ORIGINAL_JAVA_HOME /javms-ci/original-java-home
 set -gx JAVA_HOME $ORIGINAL_JAVA_HOME
-set -e JAVA_HOME_BEFORE_JAVM
-set -e JAVM_ACTIVE_JAVA_HOME
+set -e JAVA_HOME_BEFORE_JAVMS
+set -e JAVMS_ACTIVE_JAVA_HOME
 # The wrapper assigns PATH as one colon-separated string; compare what child
 # processes see.
 set -l ORIGINAL_PATH (string join : $PATH)
 
 echo ">>> Using JDK $JAVA_VERSION"
-javm use $JAVA_VERSION
+javms use $JAVA_VERSION
 
 echo ">>> Validations"
 echo "JAVA_HOME="$JAVA_HOME
@@ -46,9 +46,9 @@ echo "java on PATH: $JAVA_PATH"
 java --version
 
 # Check internal mapping
-set -l EXPECT_HOME (javm which $JAVA_VERSION --home)
+set -l EXPECT_HOME (javms which $JAVA_VERSION --home)
 if test "$JAVA_HOME" != "$EXPECT_HOME"
-    echo "ERROR: JAVA_HOME ($JAVA_HOME) != javm which ($EXPECT_HOME)"
+    echo "ERROR: JAVA_HOME ($JAVA_HOME) != javms which ($EXPECT_HOME)"
     exit 1
 end
 
@@ -60,27 +60,27 @@ else
     exit 1
 end
 
-if test "$JAVA_HOME_BEFORE_JAVM" != "$ORIGINAL_JAVA_HOME"
-    echo "ERROR: JAVA_HOME_BEFORE_JAVM ($JAVA_HOME_BEFORE_JAVM) != $ORIGINAL_JAVA_HOME"
+if test "$JAVA_HOME_BEFORE_JAVMS" != "$ORIGINAL_JAVA_HOME"
+    echo "ERROR: JAVA_HOME_BEFORE_JAVMS ($JAVA_HOME_BEFORE_JAVMS) != $ORIGINAL_JAVA_HOME"
     exit 1
 end
 
 echo ">>> Deactivating JDK"
-javm deactivate
+javms deactivate
 if test "$JAVA_HOME" != "$ORIGINAL_JAVA_HOME"
     echo "ERROR: deactivate left JAVA_HOME=$JAVA_HOME, want $ORIGINAL_JAVA_HOME"
     exit 1
 end
-if set -q JAVA_HOME_BEFORE_JAVM
-    echo "ERROR: JAVA_HOME_BEFORE_JAVM is still set after deactivate"
+if set -q JAVA_HOME_BEFORE_JAVMS
+    echo "ERROR: JAVA_HOME_BEFORE_JAVMS is still set after deactivate"
     exit 1
 end
 if test (string join : $PATH) != "$ORIGINAL_PATH"
     echo "ERROR: deactivate left PATH="(string join : $PATH)", want $ORIGINAL_PATH"
     exit 1
 end
-if set -q JAVM_ACTIVE_JAVA_HOME
-    echo "ERROR: JAVM_ACTIVE_JAVA_HOME is still set after deactivate"
+if set -q JAVMS_ACTIVE_JAVA_HOME
+    echo "ERROR: JAVMS_ACTIVE_JAVA_HOME is still set after deactivate"
     exit 1
 end
 

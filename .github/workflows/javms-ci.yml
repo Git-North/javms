@@ -121,6 +121,17 @@ jobs:
           cp LICENSE dist/stage/
           "dist/stage/javms$exe" --version
 
+      # The only test of the junction and registry code. It changes the user
+      # environment, so the script refuses to run outside a GitHub-hosted runner
+      # without this variable. [Claude, 2026-11-30]
+      - name: Smoke test switch (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          JAVMS_SMOKE_ON_DISPOSABLE_RUNNER: '1'
+        run: ./.github/scripts/windows_switch_smoke.ps1 -BinDir dist/stage
+
       # A tar.gz keeps the executable bit, which an uploaded artifact loses.
       # [Claude, 2026-11-30]
       - name: Archive (Linux and macOS)
