@@ -193,23 +193,27 @@ verify_attestation() {
   echo "Attestation OK."
 }
 
+# `javms switch` needs javms-link next to javms, so both come from the same archive. Why look for
+# both first: a partial install would leave switch broken, or next to an older helper. Why copy then
+# rename: overwriting a binary in place gets it killed on macOS. [Claude, 2026-11-30]
 install_to_final() {
-  echo "Installing binary to $INSTALL_DIR ..."
+  echo "Installing binaries to $INSTALL_DIR ..."
 
-  local binary_src
-  binary_src="$(find "$EXTRACT_DIR" -type f -name javms | head -n1 || true)"
+  local name source
+  for name in javms javms-link; do
+    source="$(find "$EXTRACT_DIR" -type f -name "$name" | head -n1 || true)"
+    if [[ -z "$source" ]]; then
+      echo "Error: Binary '$name' not found in extracted files. Nothing was installed." >&2
+      exit 1
+    fi
+  done
 
-  if [[ -z "$binary_src" ]]; then
-     echo "Error: Binary 'javms' not found in extracted files." >&2
-     exit 1
-  fi
-
-  if command -v install >/dev/null; then
-    install -m 755 "$binary_src" "$INSTALL_DIR/javms"
-  else
-    cp "$binary_src" "$INSTALL_DIR/javms"
-    chmod +x "$INSTALL_DIR/javms"
-  fi
+  for name in javms javms-link; do
+    source="$(find "$EXTRACT_DIR" -type f -name "$name" | head -n1)"
+    cp "$source" "$INSTALL_DIR/.$name.new"
+    chmod 755 "$INSTALL_DIR/.$name.new"
+    mv -f "$INSTALL_DIR/.$name.new" "$INSTALL_DIR/$name"
+  done
 
   mkdir -p "$DOC_DIR"
 
