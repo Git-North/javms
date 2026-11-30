@@ -1,9 +1,9 @@
 /javm
+/javms
+/javms.exe
 coverage.html
 dist/
 .tmp
 .idea
 *.out
 node_modules/
-/javms
-/javms.exe
