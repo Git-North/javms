@@ -18,7 +18,8 @@ name: Upstream sync
 #  - Creating pull requests needs the repository setting "Allow GitHub Actions to create and
 #    approve pull requests"; without it the job fails and names the setting.
 #  - GITHUB_TOKEN can never push changes to .github/workflows; the job fails and says so.
-# (Checked against GitHub's docs on 2026-12-22; not yet run on GitHub.) [Claude, 2026-12-22]
+# (Checked against GitHub's docs, and the shell steps run against local repositories, on
+# 2026-12-22; not yet run on GitHub.) [Claude Opus 5.6, 2026-12-22]
 on:
   schedule:
     # Daily, off the hour, when GitHub's schedule queue is quieter. Scheduled workflows run on the
@@ -52,6 +53,7 @@ jobs:
       contents: read
     outputs:
       action: ${{ steps.decide.outputs.action }}
+      seen: ${{ steps.decide.outputs.seen }}
     steps:
       # Always main, also on a manual run from another branch. fetch-depth 0 brings every branch,
       # so origin/sync/upstream is there when it exists. [Claude, 2026-12-22]
@@ -66,7 +68,9 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-          cache: true
+          # Why no cache: this job runs upstream's tests on the default branch, so a cache it
+          # saved could carry changed files into the fork's own builds. [Claude Opus 5.6, 2026-12-22]
+          cache: false
 
       - name: Set identity and upstream
         run: |
@@ -82,6 +86,8 @@ jobs:
         id: decide
         run: |
           set -euo pipefail
+          # What the branch holds now, for the lease in the publish job. [Claude Opus 5.6, 2026-12-22]
+          echo "seen=$(git rev-parse --quiet --verify "refs/remotes/origin/$SYNC_BRANCH" || true)" >> "$GITHUB_OUTPUT"
           action=merge
           if git merge-base --is-ancestor upstream/main HEAD; then
             action=none
@@ -106,25 +112,32 @@ jobs:
 
       # The script owns the merge steps (it is what a person runs too). Its exit code says what
       # happened: 11 conflict, 12 a check failed. Its output goes to the summary, so the reason
-      # reads without opening the log. [Claude, 2026-12-22]
+      # reads without opening the log. The log is kept outside the work tree, which the script
+      # requires to be clean. [Claude Opus 5.6, 2026-12-22]
       - name: Merge, rename and check
         if: steps.decide.outputs.action == 'merge'
         run: |
           set +e
           git switch --quiet -c "$SYNC_BRANCH"
-          .github/scripts/upstream-merge.sh 2>&1 | tee merge.log
+          .github/scripts/upstream-merge.sh 2>&1 | tee "$RUNNER_TEMP/merge.log"
           code=${PIPESTATUS[0]}
           set -e
           if [ "$code" -eq 0 ]; then exit 0; fi
           {
-            if [ "$code" -eq 11 ]; then echo '### Upstream sync stopped: merge conflict'; else echo '### Upstream sync stopped: a check failed'; fi
+            case "$code" in
+              11) echo '### Upstream sync stopped: merge conflict' ;;
+              12) echo '### Upstream sync stopped: a check failed' ;;
+              *) echo '### Upstream sync stopped: the merge script failed' ;;
+            esac
             echo
             echo '```text'
-            tail -n 80 merge.log
+            tail -n 80 "$RUNNER_TEMP/merge.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" -eq 11 ]; then
             echo "::error title=Merge conflict with upstream::upstream/main conflicts with main. The files and the commands to resolve it locally are in the job summary (FORK.md, Merging upstream). Nothing was pushed."
+          elif [ "$code" -ne 12 ]; then
+            echo "::error title=The merge script failed::Neither a conflict nor a failed check. Details are in the job summary and the log. Nothing was pushed."
           else
             echo "::error title=Checks failed after merging upstream::gofmt, go vet or go test failed on the merged tree. Details are in the job summary and the log. Nothing was pushed."
           fi
@@ -160,6 +173,7 @@ jobs:
       actions: write # dispatches the CI workflows on sync/upstream
     env:
       ACTION: ${{ needs.merge.outputs.action }}
+      SEEN: ${{ needs.merge.outputs.seen }}
     steps:
       # persist-credentials false: the token is given only to the steps that push or call gh.
       # [Claude, 2026-12-22]
@@ -188,9 +202,10 @@ jobs:
             git fetch --quiet "$RUNNER_TEMP/bundle/merge.bundle" "refs/heads/$SYNC_BRANCH:refs/sync/merge"
           fi
 
-      # Force with a lease on the value just fetched: the branch belongs to the bot, and each run
-      # rebuilds it from main, so the older merge is replaced rather than stacked. The lease
-      # stops the push if someone pushed in between. The credential is passed through git's
+      # Force with a lease: the branch belongs to the bot, and each run rebuilds it from main, so
+      # the older merge is replaced rather than stacked. The lease is on what the merge job saw
+      # when it decided, not on what this job fetched, so a commit someone pushed while the tests
+      # ran is never overwritten. [Claude Opus 5.6, 2026-12-22] The credential is passed through git's
       # environment config for this one command, so it is in no file and not on a command line.
       # [Claude, 2026-12-22]
       - name: Push sync branch
@@ -200,13 +215,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          lease=$(git rev-parse --quiet --verify "refs/remotes/origin/$SYNC_BRANCH" || true)
           touched=$(git diff --name-only origin/main refs/sync/merge -- .github/workflows)
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
           GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           export GIT_CONFIG_VALUE_0
-          if git push --force-with-lease="refs/heads/$SYNC_BRANCH:$lease" origin "refs/sync/merge:refs/heads/$SYNC_BRANCH" 2> push.log; then
+          if git push --force-with-lease="refs/heads/$SYNC_BRANCH:$SEEN" origin "refs/sync/merge:refs/heads/$SYNC_BRANCH" 2> push.log; then
             cat push.log
             echo "pushed=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -228,7 +242,9 @@ jobs:
           fi
           exit 1
 
-      # Opens the pull request, or refreshes the open one. Merge it with a merge commit, never
+      # Opens the pull request, or refreshes the open one after a new push. Upstream's commit
+      # subjects go into a code block, because outside one "@name" would notify people and
+      # "felipebz/javm#1" would leave a reference on upstream's issue. [Claude Opus 5.6, 2026-12-22] Merge it with a merge commit, never
       # squash: a squash would hide upstream's history and the next sync would conflict again.
       # [Claude, 2026-12-22]
       - name: Open or update pull request
@@ -242,20 +258,27 @@ jobs:
             echo
             echo "Upstream commits (newest first, at most 40):"
             echo
+            echo '~~~text'
             git log --no-merges --format='- %h %s' -40 "origin/main..upstream/main" 2> /dev/null || true
+            echo '~~~'
             echo
             if [ "$ACTION" = merge ]; then
               echo "What ran: the rename merge driver, \`go run ./internal/rebrand\`, \`gofmt -l .\`, \`go vet ./...\` and \`go test ./...\`; all passed before this branch was pushed."
               echo
               echo "Checks: javms CI and SonarQube were started on \`$SYNC_BRANCH\` by the workflow, because a pull request opened with the job token does not start its own. The pull request's own runs may wait for **Approve workflows to run**."
             else
-              echo "The branch \`$SYNC_BRANCH\` already held upstream (merged by hand), so the workflow only opened this pull request and ran nothing."
+              echo "The branch \`$SYNC_BRANCH\` already held upstream (merged by hand, or pushed by an earlier run), so the workflow only opened this pull request and ran nothing."
             fi
             echo
             echo "**Merge with a merge commit, not squash.**"
           } > pr-body.md
           title="Merge upstream felipebz/javm main"
           existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$SYNC_BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          # Nothing was pushed, so the text already there is right, and may be a person's.
+          if [ -n "$existing" ] && [ "$ACTION" != merge ]; then
+            echo "Pull request #$existing already holds everything new upstream." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ -n "$existing" ]; then
             gh pr edit "$existing" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file pr-body.md
             echo "Updated pull request #$existing" >> "$GITHUB_STEP_SUMMARY"
@@ -284,10 +307,10 @@ jobs:
       # workflow_dispatch is one of the two events a GITHUB_TOKEN may still start. The runs take
       # the head commit of the branch, so they show as checks on the pull request. A missing file
       # or a refusal is a warning, not a failure: the pull request exists and the checks can be
-      # started by hand. Not on pr-only, where a person pushed and normal triggers already ran.
-      # [Claude, 2026-12-22]
+      # started by hand. Not on pr-only, where nothing was pushed. Also after a failed pull request
+      # step, because the next run would be pr-only and never start them. [Claude Opus 5.6, 2026-12-22]
       - name: Start the fork's checks
-        if: steps.push.outputs.pushed == 'true'
+        if: ${{ !cancelled() && steps.push.outputs.pushed == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
