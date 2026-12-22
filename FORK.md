@@ -4,7 +4,33 @@ The Go module path (`github.com/felipebz/javm`) and the file names stay as upstr
 users see: the program name, `JAVM_*` variables, the data folder and the shell wrappers. One rule, in
 `internal/rebrand`, makes those changes.
 
-## Merging upstream
+## Automatic sync
+
+`.github/workflows/upstream-sync.yml` runs every day (and on demand from the Actions tab). If felipebz/javm `main` has
+commits that `main` lacks, it merges them with the steps below (through `.github/scripts/upstream-merge.sh`), pushes the
+branch `sync/upstream` and opens, or updates, one pull request into `main`. It never pushes to `main`. It does nothing
+when upstream has nothing new, and only on `Git-North/javms`.
+
+- **Merge the pull request with a merge commit, not squash**, or the next sync repeats upstream's history.
+- The job token starts no workflows by itself, so the job runs `javms CI` and `SonarQube` on `sync/upstream` with
+  `workflow_dispatch`. The pull request's own runs may wait for "Approve workflows to run".
+- It fails, with the reason in the job summary, and pushes nothing when: the merge conflicts (the files are listed;
+  resolve by hand as below and push your result to `sync/upstream`, which the job then leaves alone), `gofmt`, `go vet`
+  or `go test` fail on the merged tree, or upstream changed a file under `.github/workflows`, which the job token can
+  never push. Merge those by hand.
+- One setting is needed: Settings > Actions > General > Workflow permissions > **Allow GitHub Actions to create and
+  approve pull requests**. Without it the branch is pushed and the job fails naming the setting.
+- GitHub turns off scheduled workflows after 60 days without repository activity; enable it again in the Actions tab.
+
+To run the same steps on your machine, from a clean checkout of `main` (it stops at a conflict and leaves the tree
+clean, or leaves a failed merge in the work tree):
+
+```sh
+git remote add upstream https://github.com/felipebz/javm.git   # once
+.github/scripts/upstream-merge.sh
+```
+
+## Merging upstream by hand
 
 Set up the merge driver once per clone. It renames upstream's side and the common ancestor before git compares them, so
 the rename itself cannot conflict. It is built into the git directory so that it still runs while the work tree is

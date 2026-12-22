@@ -1,0 +1,227 @@
+name: Upstream sync
+
+# Keeps the fork up to date with felipebz/javm: once a day it merges upstream's main into main's
+# tip with the rename merge driver (FORK.md), checks the result, and opens or updates one pull
+# request from sync/upstream into main. It never pushes to main. A separate file, so that merging
+# upstream does not conflict with it. [Claude, 2026-12-22]
+#
+# No stored secret or personal token: everything uses the job's GITHUB_TOKEN. Three limits follow,
+# each handled in the steps below:
+#  - Events made with GITHUB_TOKEN start no workflows, except workflow_dispatch and
+#    repository_dispatch. The pull request's own runs wait for a click on "Approve workflows to
+#    run", so the job also dispatches javms CI and SonarQube on the branch.
+#  - Creating pull requests needs the repository setting "Allow GitHub Actions to create and
+#    approve pull requests"; without it the job fails and names the setting.
+#  - GITHUB_TOKEN can never push changes to .github/workflows; the job fails and says so.
+# (Checked against GitHub's docs on 2026-12-22; not yet run on GitHub.) [Claude, 2026-12-22]
+on:
+  schedule:
+    # Daily, off the hour, when GitHub's schedule queue is quieter. Scheduled workflows run on the
+    # default branch only, and GitHub turns them off after 60 days without repository activity in
+    # a public repository. [Claude, 2026-12-22]
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+# One run at a time and never cancelled halfway, so a push to sync/upstream is not cut short.
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  SYNC_BRANCH: sync/upstream
+  UPSTREAM_URL: https://github.com/felipebz/javm.git
+
+jobs:
+  sync:
+    name: Merge upstream
+    # Only the fork itself: a fork of the fork has no business opening these pull requests.
+    if: github.repository == 'Git-North/javms'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # pushes sync/upstream (never main)
+      pull-requests: write # opens or updates the pull request
+      actions: write # dispatches the CI workflows on sync/upstream
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Always main, also on a manual run from another branch. The token stays in the git config
+      # because the push below needs it; it ends with the job. [Claude, 2026-12-22]
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set identity and upstream
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --quiet upstream main
+
+      # Three cases: nothing new (end quietly); the branch already holds upstream, for example a
+      # conflict a person resolved and pushed (only make sure a pull request exists, never
+      # overwrite it); or a merge is needed. [Claude, 2026-12-22]
+      - name: Decide
+        id: decide
+        run: |
+          set -euo pipefail
+          action=merge
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            action=none
+          elif git fetch --quiet origin "+refs/heads/$SYNC_BRANCH:refs/remotes/origin/$SYNC_BRANCH" 2> /dev/null; then
+            if git merge-base --is-ancestor upstream/main "origin/$SYNC_BRANCH"; then
+              action=pr-only
+            else
+              # A merge commit on the branch by someone other than the bot is manual work that a
+              # rebuild would destroy. --first-parent: upstream's own commits are not the bot's.
+              others=$(git log --first-parent --format='%ce' "origin/main..origin/$SYNC_BRANCH" | { grep -v '^41898282+github-actions\[bot\]@users.noreply.github.com$' || true; })
+              if [ -n "$others" ]; then
+                echo "::error title=$SYNC_BRANCH has manual commits::$SYNC_BRANCH holds commits that are not the bot's and does not contain upstream/main yet. Merge upstream into it by hand, or delete the branch, then run this workflow again."
+                exit 1
+              fi
+            fi
+          fi
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+          echo "Action: $action"
+          if [ "$action" = none ]; then
+            echo "Nothing new in upstream/main; main is up to date." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # The script owns the merge steps (it is what a person runs too). Its exit code says what
+      # happened: 11 conflict, 12 a check failed. Its output goes to the summary, so the reason
+      # reads without opening the log. [Claude, 2026-12-22]
+      - name: Merge, rename and check
+        id: merge
+        if: steps.decide.outputs.action == 'merge'
+        run: |
+          set +e
+          git switch --quiet -c "$SYNC_BRANCH"
+          .github/scripts/upstream-merge.sh 2>&1 | tee merge.log
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ "$code" -eq 0 ]; then exit 0; fi
+          {
+            if [ "$code" -eq 11 ]; then echo '### Upstream sync stopped: merge conflict'; else echo '### Upstream sync stopped: a check failed'; fi
+            echo
+            echo '```text'
+            tail -n 80 merge.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -eq 11 ]; then
+            echo "::error title=Merge conflict with upstream::upstream/main conflicts with main. The files and the commands to resolve it locally are in the job summary (FORK.md, Merging upstream). Nothing was pushed."
+          else
+            echo "::error title=Checks failed after merging upstream::gofmt, go vet or go test failed on the merged tree. Details are in the job summary and the log. Nothing was pushed."
+          fi
+          exit "$code"
+
+      # Force with a lease on the value just fetched: the branch belongs to the bot, and each run
+      # rebuilds it from main, so the older merge is replaced rather than stacked. The lease
+      # stops the push if someone pushed in between. [Claude, 2026-12-22]
+      - name: Push sync branch
+        id: push
+        if: steps.decide.outputs.action == 'merge'
+        run: |
+          set -uo pipefail
+          lease=$(git rev-parse --quiet --verify "refs/remotes/origin/$SYNC_BRANCH" || true)
+          touched=$(git diff --name-only origin/main HEAD -- .github/workflows)
+          if git push --force-with-lease="refs/heads/$SYNC_BRANCH:$lease" origin "HEAD:refs/heads/$SYNC_BRANCH" 2> push.log; then
+            cat push.log
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cat push.log
+          if grep -q 'without `workflows` permission' push.log; then
+            {
+              echo '### Upstream sync stopped: GitHub refused the push'
+              echo
+              echo 'The merge changes files under `.github/workflows`, and the job token can never push those'
+              echo '(`workflows` is not a permission GITHUB_TOKEN can have). Merge upstream by hand, as FORK.md describes.'
+              echo
+              echo 'Workflow files in this merge:'
+              printf '%s\n' "$touched" | sed 's/^/- `/; s/$/`/'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=GITHUB_TOKEN may not push workflow changes::Upstream changed .github/workflows, which GITHUB_TOKEN cannot push. Merge upstream locally (FORK.md, Merging upstream). Files are listed in the job summary."
+          else
+            echo "::error title=Push to $SYNC_BRANCH failed::See the log above."
+          fi
+          exit 1
+
+      # Opens the pull request, or refreshes the open one. Merge it with a merge commit, never
+      # squash: a squash would hide upstream's history and the next sync would conflict again.
+      # [Claude, 2026-12-22]
+      - name: Open or update pull request
+        id: pr
+        if: steps.decide.outputs.action != 'none'
+        env:
+          ACTION: ${{ steps.decide.outputs.action }}
+        run: |
+          set -uo pipefail
+          {
+            echo "Merges felipebz/javm \`main\` into the fork. Opened by the **Upstream sync** workflow."
+            echo
+            echo "Upstream commits (newest first, at most 40):"
+            echo
+            git log --no-merges --format='- %h %s' -40 "origin/main..upstream/main" 2> /dev/null || true
+            echo
+            if [ "$ACTION" = merge ]; then
+              echo "What ran: the rename merge driver, \`go run ./internal/rebrand\`, \`gofmt -l .\`, \`go vet ./...\` and \`go test ./...\`; all passed before this branch was pushed."
+              echo
+              echo "Checks: javms CI and SonarQube were started on \`$SYNC_BRANCH\` by the workflow, because a pull request opened with the job token does not start its own. The pull request's own runs may wait for **Approve workflows to run**."
+            else
+              echo "The branch \`$SYNC_BRANCH\` already held upstream (merged by hand), so the workflow only opened this pull request and ran nothing."
+            fi
+            echo
+            echo "**Merge with a merge commit, not squash.**"
+          } > pr-body.md
+          title="Merge upstream felipebz/javm main"
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$SYNC_BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file pr-body.md
+            echo "Updated pull request #$existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$SYNC_BRANCH" --title "$title" --body-file pr-body.md 2> pr.log; then
+            cat pr.log
+            echo "Opened a pull request: $(tail -n 1 pr.log)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cat pr.log
+          if grep -qi 'not permitted to create or approve pull requests' pr.log; then
+            {
+              echo '### Upstream sync stopped: the repository does not let Actions open pull requests'
+              echo
+              echo "Turn on **Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests**"
+              echo "(an organization may also set it, and then it is there). \`$SYNC_BRANCH\` is already pushed; run this workflow again after the change,"
+              echo "or open the pull request from that branch by hand."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Actions may not create pull requests::Enable 'Allow GitHub Actions to create and approve pull requests' in Settings > Actions > General. $SYNC_BRANCH is pushed; rerun this workflow after the change."
+          else
+            echo "::error title=Opening the pull request failed::See the log above."
+          fi
+          exit 1
+
+      # workflow_dispatch is one of the two events a GITHUB_TOKEN may still start. The runs take
+      # the head commit of the branch, so they show as checks on the pull request. A missing file
+      # or a refusal is a warning, not a failure: the pull request exists and the checks can be
+      # started by hand. Not on pr-only, where a person pushed and normal triggers already ran.
+      # [Claude, 2026-12-22]
+      - name: Start the fork's checks
+        if: steps.push.outputs.pushed == 'true'
+        run: |
+          for workflow in javms-ci.yml sonarqube.yml; do
+            if gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$SYNC_BRANCH"; then
+              echo "Started $workflow on $SYNC_BRANCH" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=Could not start $workflow::The workflow must exist on the default branch and have a workflow_dispatch trigger. Start it by hand from the Actions tab on $SYNC_BRANCH."
+            fi
+          done
