@@ -18,6 +18,8 @@ when upstream has nothing new, and only on `Git-North/javms`.
   resolve by hand as below and push your result to `sync/upstream`, which the job then leaves alone), `gofmt`, `go vet`
   or `go test` fail on the merged tree, or upstream changed a file under `.github/workflows`, which the job token can
   never push. Merge those by hand.
+- It also stops, and changes nothing, when `sync/upstream` holds commits that are not the bot's but lacks upstream's
+  newest ones, or when someone pushes to that branch while the job runs.
 - One setting is needed: Settings > Actions > General > Workflow permissions > **Allow GitHub Actions to create and
   approve pull requests**. Without it the branch is pushed and the job fails naming the setting.
 - GitHub turns off scheduled workflows after 60 days without repository activity; enable it again in the Actions tab.
