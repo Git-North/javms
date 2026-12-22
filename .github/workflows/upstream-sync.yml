@@ -5,8 +5,13 @@ name: Upstream sync
 # request from sync/upstream into main. It never pushes to main. A separate file, so that merging
 # upstream does not conflict with it. [Claude, 2026-12-22]
 #
-# No stored secret or personal token: everything uses the job's GITHUB_TOKEN. Three limits follow,
-# each handled in the steps below:
+# No stored secret or personal token. Two jobs, so that upstream's code (the driver build, the
+# rename, go vet and go test) never runs where a write token exists: "merge" has read-only
+# permissions, no credentials in git and no token in its environment, and hands the result over as
+# a git bundle; "publish" has the write token but only runs git and gh on that bundle and never
+# checks it out. [Claude, 2026-12-22]
+#
+# The publishing job uses the job's GITHUB_TOKEN. Three limits follow, each handled in its steps:
 #  - Events made with GITHUB_TOKEN start no workflows, except workflow_dispatch and
 #    repository_dispatch. The pull request's own runs wait for a click on "Approve workflows to
 #    run", so the job also dispatches javms CI and SonarQube on the branch.
@@ -34,26 +39,28 @@ env:
   UPSTREAM_URL: https://github.com/felipebz/javm.git
 
 jobs:
-  sync:
+  # Untrusted code runs here: the merged tree includes upstream's code and tests. Why read-only and
+  # no credentials: a test that could reach a write token could push or open pull requests. The
+  # repository is public, so git fetches need no credentials. [Claude, 2026-12-22]
+  merge:
     name: Merge upstream
     # Only the fork itself: a fork of the fork has no business opening these pull requests.
     if: github.repository == 'Git-North/javms'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
-      contents: write # pushes sync/upstream (never main)
-      pull-requests: write # opens or updates the pull request
-      actions: write # dispatches the CI workflows on sync/upstream
-    env:
-      GH_TOKEN: ${{ github.token }}
+      contents: read
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
     steps:
-      # Always main, also on a manual run from another branch. The token stays in the git config
-      # because the push below needs it; it ends with the job. [Claude, 2026-12-22]
+      # Always main, also on a manual run from another branch. fetch-depth 0 brings every branch,
+      # so origin/sync/upstream is there when it exists. [Claude, 2026-12-22]
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -78,7 +85,7 @@ jobs:
           action=merge
           if git merge-base --is-ancestor upstream/main HEAD; then
             action=none
-          elif git fetch --quiet origin "+refs/heads/$SYNC_BRANCH:refs/remotes/origin/$SYNC_BRANCH" 2> /dev/null; then
+          elif git rev-parse --quiet --verify "refs/remotes/origin/$SYNC_BRANCH" > /dev/null; then
             if git merge-base --is-ancestor upstream/main "origin/$SYNC_BRANCH"; then
               action=pr-only
             else
@@ -101,7 +108,6 @@ jobs:
       # happened: 11 conflict, 12 a check failed. Its output goes to the summary, so the reason
       # reads without opening the log. [Claude, 2026-12-22]
       - name: Merge, rename and check
-        id: merge
         if: steps.decide.outputs.action == 'merge'
         run: |
           set +e
@@ -124,17 +130,83 @@ jobs:
           fi
           exit "$code"
 
+      # A bundle carries the new commits (the merge and upstream's) without a work tree, so the
+      # next job can push them without checking anything out. [Claude, 2026-12-22]
+      - name: Bundle the merge
+        if: steps.decide.outputs.action == 'merge'
+        run: git bundle create "$RUNNER_TEMP/merge.bundle" "origin/main..$SYNC_BRANCH"
+
+      - name: Upload bundle
+        if: steps.decide.outputs.action == 'merge'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: merge-bundle
+          path: ${{ runner.temp }}/merge.bundle
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the write token and runs no upstream code: only git and gh, on the bundle, which is
+  # fetched into refs and never checked out. A workflow file in the bundle cannot be pushed with
+  # this token anyway (see above). [Claude, 2026-12-22]
+  publish:
+    name: Push and open pull request
+    needs: merge
+    if: needs.merge.outputs.action != 'none'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # pushes sync/upstream (never main)
+      pull-requests: write # opens or updates the pull request
+      actions: write # dispatches the CI workflows on sync/upstream
+    env:
+      ACTION: ${{ needs.merge.outputs.action }}
+    steps:
+      # persist-credentials false: the token is given only to the steps that push or call gh.
+      # [Claude, 2026-12-22]
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download bundle
+        if: env.ACTION == 'merge'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: merge-bundle
+          path: ${{ runner.temp }}/bundle
+
+      # The bundle goes to a ref outside refs/heads, so nothing can mistake it for a branch to
+      # work on. [Claude, 2026-12-22]
+      - name: Load bundle and upstream
+        run: |
+          set -euo pipefail
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --quiet upstream main
+          if [ "$ACTION" = merge ]; then
+            git fetch --quiet "$RUNNER_TEMP/bundle/merge.bundle" "refs/heads/$SYNC_BRANCH:refs/sync/merge"
+          fi
+
       # Force with a lease on the value just fetched: the branch belongs to the bot, and each run
       # rebuilds it from main, so the older merge is replaced rather than stacked. The lease
-      # stops the push if someone pushed in between. [Claude, 2026-12-22]
+      # stops the push if someone pushed in between. The credential is passed through git's
+      # environment config for this one command, so it is in no file and not on a command line.
+      # [Claude, 2026-12-22]
       - name: Push sync branch
         id: push
-        if: steps.decide.outputs.action == 'merge'
+        if: env.ACTION == 'merge'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           lease=$(git rev-parse --quiet --verify "refs/remotes/origin/$SYNC_BRANCH" || true)
-          touched=$(git diff --name-only origin/main HEAD -- .github/workflows)
-          if git push --force-with-lease="refs/heads/$SYNC_BRANCH:$lease" origin "HEAD:refs/heads/$SYNC_BRANCH" 2> push.log; then
+          touched=$(git diff --name-only origin/main refs/sync/merge -- .github/workflows)
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
+          if git push --force-with-lease="refs/heads/$SYNC_BRANCH:$lease" origin "refs/sync/merge:refs/heads/$SYNC_BRANCH" 2> push.log; then
             cat push.log
             echo "pushed=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -161,9 +233,8 @@ jobs:
       # [Claude, 2026-12-22]
       - name: Open or update pull request
         id: pr
-        if: steps.decide.outputs.action != 'none'
         env:
-          ACTION: ${{ steps.decide.outputs.action }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           {
@@ -217,6 +288,8 @@ jobs:
       # [Claude, 2026-12-22]
       - name: Start the fork's checks
         if: steps.push.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           for workflow in javms-ci.yml sonarqube.yml; do
             if gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$SYNC_BRANCH"; then
