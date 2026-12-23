@@ -6,23 +6,46 @@ users see: the program name, `JAVM_*` variables, the data folder and the shell w
 
 ## Automatic sync
 
-`.github/workflows/upstream-sync.yml` runs every day (and on demand from the Actions tab). If felipebz/javm `main` has
-commits that `main` lacks, it merges them with the steps below (through `.github/scripts/upstream-merge.sh`), pushes the
-branch `sync/upstream` and opens, or updates, one pull request into `main`. It never pushes to `main`. It does nothing
-when upstream has nothing new, and only on `Git-North/javms`.
+`.github/workflows/upstream-sync.yml` runs every day (and on demand from the Actions tab), and nobody has to press
+anything. It:
 
-- **Merge the pull request with a merge commit, not squash**, or the next sync repeats upstream's history.
-- The job token starts no workflows by itself, so the job runs `javms CI` and `SonarQube` on `sync/upstream` with
-  `workflow_dispatch`. The pull request's own runs may wait for "Approve workflows to run".
-- It fails, with the reason in the job summary, and pushes nothing when: the merge conflicts (the files are listed;
-  resolve by hand as below and push your result to `sync/upstream`, which the job then leaves alone), `gofmt`, `go vet`
-  or `go test` fail on the merged tree, or upstream changed a file under `.github/workflows`, which the job token can
-  never push. Merge those by hand.
-- It also stops, and changes nothing, when `sync/upstream` holds commits that are not the bot's but lacks upstream's
-  newest ones, or when someone pushes to that branch while the job runs.
-- One setting is needed: Settings > Actions > General > Workflow permissions > **Allow GitHub Actions to create and
-  approve pull requests**. Without it the branch is pushed and the job fails naming the setting.
-- GitHub turns off scheduled workflows after 60 days without repository activity; enable it again in the Actions tab.
+1. takes the commits of felipebz/javm `main` that have been public for three days (`WAIT_DAYS`, at the top of the file),
+   counted from when GitHub saw the push. A commit that upstream took back in that time is not taken alone;
+2. merges them into `main`'s tip with the steps below, through `.github/scripts/upstream-merge.sh`, and runs `gofmt`,
+   `go vet` and `go test`;
+3. pushes the merge to `sync/upstream`, opens or updates one pull request, and runs `javms CI`, `Build`, the macOS tests
+   and SonarQube on it;
+4. moves `main` to that same commit, with a plain push, once every job in `REQUIRED_JOBS` has succeeded and no other
+   job has failed. **To stop a sync, close its pull request before then.**
+
+It says nothing when all is well. When it stops, `main` stays as it was and one issue, "The upstream sync needs a
+person", says why; it is closed when the sync is through again.
+
+**What this does not protect against:** nobody reads upstream's code before it lands. The three days and the tests
+catch a mistake, or an attack that someone notices, not a well hidden one.
+
+Settings it needs:
+
+- Settings > Actions > General > Workflow permissions > **Allow GitHub Actions to create and approve pull requests**.
+- SonarQube Cloud set up as `sonarqube.yml` says, with Automatic Analysis off. Until then `analysis` fails, and so
+  nothing lands.
+- Optional: Settings > General > Features > **Issues**. A fork starts without them; the run then fails instead, with the
+  reason in its summary.
+
+GitHub turns off scheduled workflows after 60 days without repository activity; enable it again in the Actions tab.
+
+### When the sync stops
+
+- **A check failed, did not start or did not finish:** the next run tries again by itself. If it keeps failing, the
+  issue links to the job.
+- **A merge conflict, or code that fails the tests:** merge by hand as below, on a branch `sync/upstream` cut from
+  `main`, and push it. The next run opens a pull request for it, which you merge yourself, **with a merge commit, not
+  squash**.
+- **Upstream changed a workflow or the SonarQube settings:** those decide what the checks are, and the job token may not
+  push workflows. Look at the change, then merge by hand in the same way. Upstream updates its workflows often, so this
+  is the most common stop.
+- **`sync/upstream` has manual commits:** the sync never overwrites them. Finish that merge, or delete the branch.
+- **A renamed or new check:** update `REQUIRED_JOBS` and `CHECK_WORKFLOWS`.
 
 To run the same steps on your machine, from a clean checkout of `main` (it stops at a conflict and leaves the tree
 clean, or leaves a failed merge in the work tree):

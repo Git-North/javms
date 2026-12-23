@@ -6,12 +6,14 @@
 # Run it from the root of a clean checkout of the branch that should receive upstream. It never
 # pushes. Exit codes: 0 merged and committed, 10 nothing new upstream, 11 merge conflict (merge
 # aborted, tree clean again), 12 a check failed (merge left in the work tree to inspect).
-# Environment: UPSTREAM_REMOTE (default upstream), UPSTREAM_BRANCH (default main).
+# Environment: UPSTREAM_REMOTE (default upstream), UPSTREAM_BRANCH (default main), UPSTREAM_COMMIT
+# (default the branch's tip). Why a commit: the workflow leaves out upstream's newest days.
+# [Claude Opus 5.6, 2026-12-23]
 set -euo pipefail
 
 remote=${UPSTREAM_REMOTE:-upstream}
 branch=${UPSTREAM_BRANCH:-main}
-ref="$remote/$branch"
+ref=${UPSTREAM_COMMIT:-"$remote/$branch"}
 
 # A dirty tree would mix a person's edits into the merge commit. [Claude, 2026-12-22]
 if [ -n "$(git status --porcelain)" ]; then
@@ -54,7 +56,7 @@ if ! git merge --no-commit --no-ff "$ref" > "$log" 2>&1; then
     echo "Resolve it on your machine (FORK.md, \"Merging upstream\"), in a worktree cut from main:"
     echo "  git fetch origin && git fetch upstream && git worktree add ../javms-sync -b sync/upstream origin/main"
     echo "  cd ../javms-sync   # set up the merge driver as FORK.md shows, then:"
-    echo "  git merge --no-commit upstream/main"
+    echo "  git merge --no-commit $ref"
     echo "  # fix the files listed above, then:"
     echo "  go run ./internal/rebrand && gofmt -l . && go test ./... && git add -u && git commit"
     echo "  git push origin sync/upstream   # the workflow keeps a branch that already holds upstream"
@@ -82,5 +84,5 @@ go test ./... || exit 12
 # [Claude, 2026-12-22]
 git add -u
 count=$(git rev-list --count "HEAD..$ref")
-git commit --quiet -m "Merge $remote/$branch into the fork" -m "Merges $count commit(s) from $ref, then applies go run ./internal/rebrand."
+git commit --quiet -m "Merge upstream $branch into the fork" -m "Merges $count commit(s) from $ref, then applies go run ./internal/rebrand."
 echo "Merged $count upstream commit(s) from $ref."

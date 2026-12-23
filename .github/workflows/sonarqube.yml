@@ -16,6 +16,13 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      # The upstream sync starts this by hand on its branch, because the job token's pull requests
+      # start nothing, and still needs the pull request's quality gate. [Claude Opus 5.6, 2026-12-23]
+      pull_request:
+        description: Number of the pull request of this branch into main; empty analyzes the branch
+        required: false
+        type: string
 
 concurrency:
   group: sonarqube-${{ github.event.pull_request.number || github.ref }}
@@ -143,14 +150,21 @@ jobs:
         run: cargo llvm-cov --manifest-path rust/javms-link/Cargo.toml --locked --lcov --output-path sonar-reports/rust-lcov.info
 
       # Only pull requests wait for the quality gate; the scan step then fails
-      # when the gate fails. [Claude, 2026-11-30]
+      # when the gate fails. A pull request named by hand is described to the scanner, which cannot
+      # know it from the event; anything but a number is refused, since it ends up in the scanner's
+      # arguments. [Claude Opus 5.6, 2026-12-23]
       - name: Quality gate arguments
         id: gate
         env:
           IS_PR: ${{ github.event_name == 'pull_request' }}
+          NAMED_PR: ${{ inputs.pull_request }}
         run: |
+          wait='-Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600'
           if [ "$IS_PR" = "true" ]; then
-            echo "args=-Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600" >> "$GITHUB_OUTPUT"
+            echo "args=$wait" >> "$GITHUB_OUTPUT"
+          elif [ -n "$NAMED_PR" ]; then
+            case "$NAMED_PR" in *[!0-9]*) echo "::error::pull_request must be a number."; exit 1 ;; esac
+            echo "args=$wait -Dsonar.pullrequest.key=$NAMED_PR -Dsonar.pullrequest.branch=$GITHUB_REF_NAME -Dsonar.pullrequest.base=main" >> "$GITHUB_OUTPUT"
           else
             echo "args=" >> "$GITHUB_OUTPUT"
           fi
