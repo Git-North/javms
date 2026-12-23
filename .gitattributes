@@ -1,1 +1,7 @@
 * text=auto eol=lf
+
+# Renames javm to javms in all three versions before merging; unused until configured (FORK.md). [Claude, 2026-11-30]
+*.go merge=javms-rebrand
+command/shellscripts/* merge=javms-rebrand
+install.sh merge=javms-rebrand
+install.ps1 merge=javms-rebrand

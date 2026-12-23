@@ -5,6 +5,12 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  schedule:
+    - cron: '0 0 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -13,104 +19,186 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-24.04, windows-2025, macos-15 ]
+        os: [ ubuntu-26.04, windows-2025 ]
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.26.x'
+          go-version: '1.27.x'
           cache: true
 
       - name: Run tests
         run: go test ./...
 
+      - name: Test Bash installer policy
+        if: ${{ runner.os != 'Windows' }}
+        shell: bash
+        run: bash .github/scripts/test_install_policy.sh
+
+      - name: Parse PowerShell installer
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path ./install.ps1),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            throw ($errors | Out-String)
+          }
+
+  checks:
+    name: Format, race and vulnerability checks
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            .github/tools/govulncheck/go.sum
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Run gofmt -w on:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run tests with the race detector
+        run: go test -race ./...
+
+      - name: Scan for known vulnerabilities
+        working-directory: .github/tools/govulncheck
+        run: go tool govulncheck -C "$GITHUB_WORKSPACE" ./...
+
   build:
     name: Build snapshot
-    runs-on: ubuntu-24.04
+    # Fork: runs only upstream. javms-ci.yml packages the fork's binaries. [Claude, 2026-11-30]
+    if: github.repository == 'felipebz/javm'
+    runs-on: ubuntu-26.04
     needs: test
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
     - name: Check out code
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
         fetch-depth: 0  # Needed to get the version from git describe
 
     - name: Set up Go
-      uses: actions/setup-go@v6
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
       with:
-        go-version: 1.26.x
+        go-version: 1.27.x
         cache: true
 
     - name: Run vet
       run: go vet ./...
 
     - name: Install Syft
-      uses: anchore/sbom-action/download-syft@v0
+      uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
 
-    - uses: goreleaser/goreleaser-action@v7
+    - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
       with:
         version: "~> v2"
         args: release --snapshot --clean
 
+    - name: Attest snapshot artifacts
+      if: ${{ github.event_name != 'pull_request' }}
+      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+      with:
+        subject-path: |
+          dist/*.tar.gz
+          dist/*.zip
+          dist/*_checksums.txt
+
     - name: Upload artifacts javm-linux-arm64
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: javm-linux-arm64
-        path: dist/javm-linux-arm64.tar.gz
+        path: |
+          dist/javm-linux-arm64.tar.gz
+          dist/*_checksums.txt
 
     - name: Upload artifact javm-linux-x86_64
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: javm-linux-x86_64
-        path: dist/javm-linux-x86_64.tar.gz
+        path: |
+          dist/javm-linux-x86_64.tar.gz
+          dist/*_checksums.txt
 
     - name: Upload artifact javm-darwin-arm64
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: javm-darwin-arm64
-        path: dist/javm-darwin-arm64.tar.gz
+        path: |
+          dist/javm-darwin-arm64.tar.gz
+          dist/*_checksums.txt
 
     - name: Upload artifact javm-darwin-x86_64
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: javm-darwin-x86_64
-        path: dist/javm-darwin-x86_64.tar.gz
+        path: |
+          dist/javm-darwin-x86_64.tar.gz
+          dist/*_checksums.txt
 
     - name: Upload artifact javm-windows-x86_64
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: javm-windows-x86_64
-        path: dist/javm-windows-x86_64.zip
+        path: |
+          dist/javm-windows-x86_64.zip
+          dist/*_checksums.txt
 
     - name: Upload artifact javm-windows-arm64
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: javm-windows-arm64
-        path: dist/javm-windows-arm64.zip
+        path: |
+          dist/javm-windows-arm64.zip
+          dist/*_checksums.txt
 
   sonar:
     name: SonarQube analysis
-    runs-on: ubuntu-24.04
+    # Fork: runs only upstream. The fork uses sonarqube.yml. [Claude, 2026-11-30]
+    if: github.repository == 'felipebz/javm'
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.26.x'
+          go-version: '1.27.x'
           cache: true
 
       - run: go test -coverprofile=coverage.out -covermode=atomic ./...
 
-      - uses: sonarsource/sonarqube-scan-action@v7
+      - uses: sonarsource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}

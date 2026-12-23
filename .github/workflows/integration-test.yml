@@ -15,11 +15,12 @@ permissions:
 
 jobs:
   linux:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # Fork: runs only upstream. install.sh and install.ps1 download felipebz/javm builds. [Claude, 2026-11-30]
+    if: ${{ github.repository == 'felipebz/javm' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-24.04, ubuntu-24.04-arm ]
+        os: [ ubuntu-26.04, ubuntu-26.04-arm ]
     runs-on: ${{ matrix.os }}
     concurrency:
       group: integration-tests-javm-${{ github.ref }}-${{ matrix.os || 'manual' }}
@@ -28,7 +29,7 @@ jobs:
       JAVA_VERSION: "25"
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 1 }
 
       - name: Install dependencies
@@ -38,12 +39,14 @@ jobs:
           sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zsh fish
-          npm install -g nushell
+          npm ci --prefix .github/tools/nushell --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/tools/nushell/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install javm (once)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          JAVM_VERIFY_ATTESTATION: "1"
         run: |
           set -euo pipefail
           ./install.sh nightly
@@ -79,15 +82,18 @@ jobs:
 
       - name: Test nushell
         shell: bash
+        # source only defines main; call it, or the script body never runs.
         run: |
           nu -c "
             source ~/.local/share/javm/javm.nu
             source .github/scripts/integration_test.nu
+            main
           "
 
   macos:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
-    runs-on: macos-15
+    # Fork: runs only upstream. install.sh and install.ps1 download felipebz/javm builds. [Claude, 2026-11-30]
+    if: ${{ github.repository == 'felipebz/javm' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: macos-26
     concurrency:
       group: integration-tests-javm-${{ github.ref }}-macos
       cancel-in-progress: true
@@ -95,13 +101,14 @@ jobs:
       JAVA_VERSION: "25"
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 1 }
 
       - name: Install javm (once)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          JAVM_VERIFY_ATTESTATION: "1"
         run: |
           set -euo pipefail
           ./install.sh nightly
@@ -118,7 +125,8 @@ jobs:
           . .github/scripts/integration_test.sh
 
   windows:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # Fork: runs only upstream. install.sh and install.ps1 download felipebz/javm builds. [Claude, 2026-11-30]
+    if: ${{ github.repository == 'felipebz/javm' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
     strategy:
       fail-fast: false
       matrix:
@@ -131,13 +139,14 @@ jobs:
       JAVA_VERSION: "21" # use Java 21 for testing because Temurin 25 is not yet available on Windows ARM
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 1 }
 
       - name: Install javm (once)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          JAVM_VERIFY_ATTESTATION: "1"
         run: |
           $ErrorActionPreference = 'Stop'
           ./install.ps1 nightly
@@ -153,3 +162,15 @@ jobs:
           $ErrorActionPreference = 'Stop'
           iex "$(javm init pwsh)"
           . ".github/scripts/integration_test.ps1"
+
+      - name: Test Command Prompt
+        shell: cmd
+        run: |
+          set "JAVM_METACHAR_DIR=%TEMP%\javm test & tools!^"
+          mkdir "%JAVM_METACHAR_DIR%"
+          for /f "delims=" %%I in ('where javm.exe') do if not defined JAVM_ORIGINAL_EXE set "JAVM_ORIGINAL_EXE=%%I"
+          copy /y "%JAVM_ORIGINAL_EXE%" "%JAVM_METACHAR_DIR%\javm.exe"
+          mkdir "%TEMP%\javm-cmd-wrapper"
+          "%JAVM_METACHAR_DIR%\javm.exe" init cmd > "%TEMP%\javm-cmd-wrapper\javm.cmd"
+          set "PATH=%TEMP%\javm-cmd-wrapper;%PATH%"
+          call .github\scripts\integration_test.cmd

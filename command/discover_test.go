@@ -2,9 +2,9 @@ package command
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/felipebz/javm/discovery"
 )
@@ -14,14 +14,16 @@ type fakeManager struct {
 	err  error
 }
 
-func (f *fakeManager) DiscoverAll() ([]discovery.JDK, error) {
+func (f *fakeManager) DiscoverAll(context.Context) ([]discovery.JDK, error) {
 	return f.jdks, f.err
 }
 
 func TestDiscoverRefreshCommand_Success(t *testing.T) {
-	newManagerWithAllSources = func(cacheFile string, ttl time.Duration) discoverRunner {
-		return &fakeManager{}
+	previousFactory := newManagerWithAllSources
+	newManagerWithAllSources = func(configDir string, forceRefresh bool, warn func(error)) (discoverRunner, error) {
+		return &fakeManager{}, nil
 	}
+	t.Cleanup(func() { newManagerWithAllSources = previousFactory })
 
 	cmd := newDiscoverRefreshCommand()
 	var out bytes.Buffer

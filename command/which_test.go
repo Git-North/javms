@@ -43,14 +43,14 @@ func TestNewWhichCommand_WithArg(t *testing.T) {
 	cleanup := setupMockLs()
 	defer cleanup()
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@17.0.1", Version: "17.0.1", Source: "javm", Path: "/tmp/jdk/temurin@17.0.1"},
+		{Identifier: "temurin@17.0.1", Version: "17.0.1", Source: "javms", Path: "/tmp/jdk/temurin@17.0.1"},
 	}
 
 	// ensure predictable base dir
 	tmp := t.TempDir()
-	oldHome := os.Getenv("JAVM_HOME")
-	defer os.Setenv("JAVM_HOME", oldHome)
-	os.Setenv("JAVM_HOME", tmp)
+	oldHome := os.Getenv("JAVMS_HOME")
+	defer os.Setenv("JAVMS_HOME", oldHome)
+	os.Setenv("JAVMS_HOME", tmp)
 
 	cmd := NewWhichCommand()
 	var out bytes.Buffer
@@ -71,7 +71,7 @@ func TestNewWhichCommand_ReadsJavaVersion(t *testing.T) {
 	cleanup := setupMockLs()
 	defer cleanup()
 	mockLsResult = []discovery.JDK{
-		{Identifier: "temurin@21.0.1", Version: "21.0.1", Source: "javm", Path: "/tmp/jdk/temurin@21.0.1"},
+		{Identifier: "temurin@21.0.1", Version: "21.0.1", Source: "javms", Path: "/tmp/jdk/temurin@21.0.1"},
 	}
 
 	// create a temp workspace with .java-version
@@ -85,9 +85,9 @@ func TestNewWhichCommand_ReadsJavaVersion(t *testing.T) {
 
 	// ensure predictable base dir
 	tmp := t.TempDir()
-	oldHome := os.Getenv("JAVM_HOME")
-	defer os.Setenv("JAVM_HOME", oldHome)
-	os.Setenv("JAVM_HOME", tmp)
+	oldHome := os.Getenv("JAVMS_HOME")
+	defer os.Setenv("JAVMS_HOME", oldHome)
+	os.Setenv("JAVMS_HOME", tmp)
 
 	cmd := NewWhichCommand()
 	var out bytes.Buffer

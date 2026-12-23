@@ -1,0 +1,586 @@
+name: Upstream sync
+
+# Keeps the fork up to date with felipebz/javm without anyone pressing a button. Once a day it takes
+# upstream commits that have been public for WAIT_DAYS, merges them into main's tip with the rename
+# merge driver (FORK.md), runs every check on exactly that merge commit, and then moves main to it.
+# If anything is unclear it leaves main alone and keeps one issue that says why. A separate file, so
+# that merging upstream does not conflict with it. [Claude Opus 5.6, 2026-12-23]
+#
+# This lands someone else's code that no person here has read. What stands against that: the waiting
+# time, counted from when GitHub saw the push, because dates inside commits can be made up; no merge
+# that changes workflows or the SonarQube settings; all checks by name, so a missing one counts as
+# failed; and only a plain push to main, which git refuses if main has moved.
+# [Claude Opus 5.6, 2026-12-23]
+#
+# No stored secret or personal token. Upstream's code (go vet, go test) runs only in "merge" and in
+# the fork's check workflows, never where a write token exists. "decide" is a job of its own because
+# code that runs in "merge" could change what that job reports. The jobs that can write only run git
+# and gh on a git bundle and never check it out. [Claude Opus 5.6, 2026-12-23]
+#
+# Limits of the job's GITHUB_TOKEN:
+#  - What it pushes or opens starts no workflows, except through workflow_dispatch, so the checks are
+#    started that way, also on main after landing.
+#  - Opening pull requests needs "Allow GitHub Actions to create and approve pull requests".
+#  - It can never push changes to .github/workflows, so those merges are always made by hand.
+# Tested with its real shell steps against local repositories and a stand-in for gh; not yet run on
+# GitHub. [Claude Opus 5.6, 2026-12-23]
+on:
+  schedule:
+    # Daily, off the hour, when GitHub's schedule queue is quieter. Scheduled workflows run on the
+    # default branch only, and GitHub turns them off after 60 days without repository activity in
+    # a public repository. [Claude, 2026-12-22]
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+# One run at a time and never cancelled halfway, so a push is not cut short.
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+permissions: {}
+
+# In the steps below, "set +e" undoes the -e that GitHub starts bash with, where a step handles the
+# failures itself. [Claude Opus 5.6, 2026-12-23]
+env:
+  # Days an upstream commit must have been public before it is taken, so that a bad or hijacked one
+  # can be noticed and taken back first. [Claude Opus 5.6, 2026-12-23]
+  WAIT_DAYS: 3
+  SYNC_BRANCH: sync/upstream
+  UPSTREAM_REPO: felipebz/javm
+  UPSTREAM_URL: https://github.com/felipebz/javm.git
+  # The workflows that check a merge, and the jobs in them that must succeed. Why by name: a job that
+  # was renamed, removed or never started must stop the sync, not pass unseen.
+  # [Claude Opus 5.6, 2026-12-23]
+  CHECK_WORKFLOWS: javms-ci.yml build.yml test-macos.yml sonarqube.yml
+  REQUIRED_JOBS: |
+    Build (linux-x86_64)
+    Build (linux-arm64)
+    Build (darwin-x86_64)
+    Build (darwin-arm64)
+    Build (windows-x86_64)
+    Build (windows-arm64)
+    Test (ubuntu-26.04)
+    Test (windows-2025)
+    Test (macos-26)
+    Format, race and vulnerability checks
+    Go coverage (linux)
+    Go coverage (windows)
+    Go coverage (darwin)
+    analysis
+  # How often and how long "land" looks at the checks: 120 times, a minute apart.
+  POLL_SECONDS: 60
+  POLL_TRIES: 120
+
+jobs:
+  # Chooses what to merge. Runs nothing of upstream's. [Claude Opus 5.6, 2026-12-23]
+  decide:
+    name: Decide
+    # Only the fork itself: a fork of the fork has no business doing this.
+    if: github.repository == 'Git-North/javms'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      base: ${{ steps.decide.outputs.base }}
+      target: ${{ steps.decide.outputs.target }}
+      seen: ${{ steps.decide.outputs.seen }}
+      stop: ${{ steps.decide.outputs.stop }}
+      details: ${{ steps.decide.outputs.details }}
+    steps:
+      # Always main, also on a manual run from another branch. fetch-depth 0 brings every branch,
+      # so origin/sync/upstream is there when it exists. [Claude, 2026-12-22]
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Actions: "none" ends quietly; "pr-only" when a person merged upstream on the branch, which
+      # only gets a pull request and is theirs to merge; "merge"; "stop". [Claude Opus 5.6, 2026-12-23]
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          finish() {
+            echo "action=$1" >> "$GITHUB_OUTPUT"
+            echo "$1: $2" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          stop() {
+            echo "stop=$1" >> "$GITHUB_OUTPUT"
+            { echo 'details<<END_OF_DETAILS'; printf '%s\n' "$2"; echo END_OF_DETAILS; } >> "$GITHUB_OUTPUT"
+            finish stop "$1"
+          }
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --quiet upstream main
+          branch="refs/remotes/origin/$SYNC_BRANCH"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # What the branch holds now, for the lease in "publish". [Claude Opus 5.6, 2026-12-22]
+          echo "seen=$(git rev-parse --quiet --verify "$branch" || true)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor upstream/main HEAD; then finish none 'main holds everything from upstream.'; fi
+
+          # GitHub's own record of pushes to upstream's main, newest first. The first one that is old
+          # enough, is still part of upstream and is new here, is the target; a push that upstream
+          # took back is skipped that way. [Claude Opus 5.6, 2026-12-23]
+          gh api "repos/$UPSTREAM_REPO/activity?ref=refs/heads/main&per_page=100" > "$RUNNER_TEMP/activity.json"
+          target=''
+          while read -r commit; do
+            if git merge-base --is-ancestor "$commit" upstream/main 2> /dev/null; then target=$commit; break; fi
+          done < <(jq -r --argjson days "$WAIT_DAYS" '.[] | select((.timestamp | fromdateiso8601) <= (now - $days * 86400)) | .after' "$RUNNER_TEMP/activity.json")
+          if [ -z "$target" ] || git merge-base --is-ancestor "$target" HEAD; then
+            finish none "upstream's new commits have not been public for $WAIT_DAYS days yet."
+          fi
+          # A newer commit that takes back one of these means that upstream found it bad. Waits until
+          # the revert is old enough, so that both arrive together. [Claude Opus 5.6, 2026-12-23]
+          for reverted in $(git log --format=%B "$target..upstream/main" | sed -n 's/.*This reverts commit \([0-9a-f]\{7,40\}\).*/\1/p'); do
+            if git merge-base --is-ancestor "$reverted" "$target" 2> /dev/null && ! git merge-base --is-ancestor "$reverted" HEAD; then
+              finish none "upstream took back $reverted; waiting until that is $WAIT_DAYS days old too."
+            fi
+          done
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+          if git rev-parse --quiet --verify "$branch" > /dev/null; then
+            # Commits that are not the bot's are someone's work, which a rebuild would destroy.
+            # --first-parent: upstream's own commits are not the bot's. [Claude, 2026-12-22]
+            others=$(git log --first-parent --format='%ce' "HEAD..$branch" | { grep -v '^41898282+github-actions\[bot\]@users.noreply.github.com$' || true; })
+            if [ -n "$others" ]; then
+              if git merge-base --is-ancestor "$target" "$branch"; then
+                finish pr-only "$SYNC_BRANCH was merged by hand; its pull request waits for a person."
+              fi
+              stop "$SYNC_BRANCH has manual commits" "$SYNC_BRANCH holds commits that are not the bot's, and lacks upstream's $target. Merge that commit into the branch by hand, or delete the branch if nobody needs it."
+            fi
+          fi
+          finish merge "$(git rev-list --count "HEAD..$target") commit(s), up to $target."
+
+  # Untrusted code runs here: the merged tree includes upstream's code and tests. Why read-only and
+  # no credentials: a test that could reach a write token could push. The repository is public, so
+  # git fetches need no credentials. [Claude, 2026-12-22]
+  merge:
+    name: Merge upstream
+    needs: decide
+    if: needs.decide.outputs.action == 'merge'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      stop: ${{ steps.merge.outputs.stop }}
+      details: ${{ steps.merge.outputs.details }}
+    env:
+      BASE: ${{ needs.decide.outputs.base }}
+      TARGET: ${{ needs.decide.outputs.target }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.decide.outputs.base }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          # Why no cache: this job runs upstream's tests on the default branch, so a cache it
+          # saved could carry changed files into the fork's own builds. [Claude Opus 5.6, 2026-12-22]
+          cache: false
+
+      # The script owns the merge steps (it is what a person runs too). Its exit code says what
+      # happened: 11 conflict, 12 a check failed. The log is kept outside the work tree, which the
+      # script requires to be clean. In the log for the issue, "~~~" is replaced, so that upstream's
+      # text cannot end the code block it is shown in. [Claude Opus 5.6, 2026-12-23]
+      - name: Merge, rename and check
+        id: merge
+        run: |
+          set +e -uo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM_URL"
+          git switch --quiet -C "$SYNC_BRANCH"
+          UPSTREAM_COMMIT=$TARGET .github/scripts/upstream-merge.sh 2>&1 | tee "$RUNNER_TEMP/merge.log"
+          code=${PIPESTATUS[0]}
+          # A bundle carries the new commits without a work tree, so the next jobs can push them
+          # without checking anything out. [Claude, 2026-12-22]
+          if [ "$code" -eq 0 ]; then git bundle create "$RUNNER_TEMP/merge.bundle" "$BASE..$SYNC_BRANCH"; exit; fi
+          case "$code" in
+            11) stop='merge conflict' ;;
+            12) stop='gofmt, go vet or go test failed on the merged code' ;;
+            *) stop='the merge script failed' ;;
+          esac
+          {
+            echo "stop=$stop"
+            echo 'details<<END_OF_DETAILS'
+            echo '~~~text'
+            tail -n 60 "$RUNNER_TEMP/merge.log" | cut -c 1-300 | sed 's/~~~/---/g; s/END_OF_DETAILS/END/g'
+            echo '~~~'
+            echo END_OF_DETAILS
+          } >> "$GITHUB_OUTPUT"
+          echo "::warning title=Upstream sync stopped::$stop"
+
+      - name: Upload bundle
+        if: steps.merge.outputs.stop == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: merge-bundle
+          path: ${{ runner.temp }}/merge.bundle
+          if-no-files-found: error
+          retention-days: 1
+
+  # Pushes the merge to sync/upstream, opens the pull request and starts the checks. Holds a write
+  # token and runs no upstream code. Why a pull request although nobody has to press its button: it
+  # shows what is landing, SonarQube judges the new code of a pull request, and closing it stops the
+  # landing. [Claude Opus 5.6, 2026-12-23]
+  publish:
+    name: Open pull request and start checks
+    needs: [decide, merge]
+    if: ${{ !cancelled() && (needs.decide.outputs.action == 'pr-only' || (needs.merge.result == 'success' && needs.merge.outputs.stop == '')) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # pushes sync/upstream
+      pull-requests: write # opens or updates the pull request
+      actions: write # starts the check workflows on sync/upstream
+    outputs:
+      stop: ${{ steps.push.outputs.stop || steps.pr.outputs.stop || steps.start.outputs.stop }}
+      details: ${{ steps.push.outputs.details || steps.pr.outputs.details || steps.start.outputs.details }}
+      commit: ${{ steps.push.outputs.commit }}
+      pr: ${{ steps.pr.outputs.pr }}
+    env:
+      ACTION: ${{ needs.decide.outputs.action }}
+      BASE: ${{ needs.decide.outputs.base }}
+      TARGET: ${{ needs.decide.outputs.target }}
+      SEEN: ${{ needs.decide.outputs.seen }}
+    steps:
+      # persist-credentials false: the token is given only to the steps that push or call gh.
+      # [Claude, 2026-12-22]
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download bundle
+        if: env.ACTION == 'merge'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: merge-bundle
+          path: ${{ runner.temp }}/bundle
+
+      # The bundle goes to a ref outside refs/heads, so nothing can mistake it for a branch to work
+      # on. Then it is checked here, not in "merge", where upstream's code could have changed the
+      # answer. [Claude Opus 5.6, 2026-12-23]
+      #
+      # Force with a lease on sync/upstream only: the branch belongs to the bot, and each run rebuilds
+      # it from main. The lease is on what "decide" saw, so a commit someone pushed meanwhile is never
+      # overwritten. The credential is passed through git's environment config for this one command,
+      # so it is in no file and not on a command line. [Claude Opus 5.6, 2026-12-23]
+      - name: Check the merge and push it
+        id: push
+        if: env.ACTION == 'merge'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stop() {
+            echo "stop=$1" >> "$GITHUB_OUTPUT"
+            { echo 'details<<END_OF_DETAILS'; printf '%s\n' "$2"; echo END_OF_DETAILS; } >> "$GITHUB_OUTPUT"
+            echo "::warning title=Upstream sync stopped::$1"
+            exit 0
+          }
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --quiet upstream main
+          git fetch --quiet "$RUNNER_TEMP/bundle/merge.bundle" "refs/heads/$SYNC_BRANCH:refs/sync/merge"
+          commit=$(git rev-parse refs/sync/merge)
+          if [ "$(git show -s --format=%P "$commit")" != "$BASE $TARGET" ]; then
+            stop 'the merge is not what was asked for' "Expected one merge commit of main ($BASE) and upstream ($TARGET)."
+          fi
+          # Workflows and SonarQube's settings decide what the checks are, so a person looks at changes
+          # to them. The version line in the settings changes with every upstream release and decides
+          # nothing. [Claude Opus 5.6, 2026-12-23]
+          touched=$(git diff --name-only --no-renames "$BASE" "$commit" -- .github/workflows .github/actions)
+          settings() { git show "$1:sonar-project.properties" 2> /dev/null | grep -v '^sonar.projectVersion=' || true; }
+          if [ "$(settings "$BASE")" != "$(settings "$commit")" ]; then
+            touched=$(printf '%s\n%s' "$touched" sonar-project.properties | sed '/^$/d')
+          fi
+          if [ -n "$touched" ]; then
+            stop 'upstream changed files that decide how the checks run' "$(echo 'Look at these and merge by hand:'; echo; printf '%s\n' "$touched" | sed 's/^/- `/; s/$/`/')"
+          fi
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
+          if ! git push --force-with-lease="refs/heads/$SYNC_BRANCH:$SEEN" origin "$commit:refs/heads/$SYNC_BRANCH" 2> "$RUNNER_TEMP/push.log"; then
+            cat "$RUNNER_TEMP/push.log"
+            stop "GitHub refused the push to $SYNC_BRANCH" "$(echo 'Someone may have pushed to it while the sync ran. What git said:'; echo; echo '~~~text'; tail -n 20 "$RUNNER_TEMP/push.log"; echo '~~~')"
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      # Upstream's commit subjects go into a code block, because outside one "@name" would notify
+      # people and "felipebz/javm#1" would leave a reference on upstream's issue.
+      # [Claude Opus 5.6, 2026-12-22]
+      - name: Open or update pull request
+        id: pr
+        if: env.ACTION == 'pr-only' || steps.push.outputs.commit != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title='Merge upstream felipebz/javm main'
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$SYNC_BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          # Nothing was pushed, so the text already there is right, and may be a person's.
+          if [ -n "$existing" ] && [ "$ACTION" != merge ]; then exit 0; fi
+          git remote get-url upstream > /dev/null 2>&1 || git remote add upstream "$UPSTREAM_URL"
+          git fetch --quiet upstream main
+          {
+            echo "Merges felipebz/javm \`main\` into the fork, up to \`$TARGET\`. Opened by the **Upstream sync** workflow."
+            echo
+            if [ "$ACTION" = merge ]; then
+              echo 'Nobody needs to press anything: the workflow is running every check on this commit and moves `main` to it when all have passed. **To stop that, close this pull request.** If something fails, `main` stays as it is and an issue says why.'
+            else
+              echo "\`$SYNC_BRANCH\` was merged by hand, so this waits for a person. **Merge with a merge commit, not squash.**"
+            fi
+            echo
+            echo 'Upstream commits (newest first, at most 40):'
+            echo
+            echo '~~~text'
+            git log --no-merges --format='- %h %s' -40 "$BASE..$TARGET" | sed 's/~~~/---/g'
+            echo '~~~'
+          } > "$RUNNER_TEMP/pr-body.md"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+            echo "pr=$existing" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$SYNC_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md" 2> "$RUNNER_TEMP/pr.log"); then
+            echo "pr=${url##*/}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cat "$RUNNER_TEMP/pr.log"
+          {
+            echo 'stop=the pull request could not be opened'
+            echo 'details<<END_OF_DETAILS'
+            echo 'If the message below is about permission, turn on **Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests**.'
+            echo
+            echo '~~~text'
+            tail -n 20 "$RUNNER_TEMP/pr.log"
+            echo '~~~'
+            echo END_OF_DETAILS
+          } >> "$GITHUB_OUTPUT"
+
+      # workflow_dispatch is one of the two events a GITHUB_TOKEN may still start. SonarQube gets the
+      # pull request's number, because its gate judges a pull request's new code. "land" notices when
+      # one of these did not start. [Claude Opus 5.6, 2026-12-23]
+      - name: Start the checks
+        id: start
+        if: env.ACTION == 'merge' && steps.pr.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.pr }}
+        run: |
+          set +e -uo pipefail
+          for workflow in $CHECK_WORKFLOWS; do
+            inputs=()
+            if [ "$workflow" = sonarqube.yml ]; then inputs=(-f "pull_request=$PR"); fi
+            if ! gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$SYNC_BRANCH" ${inputs[@]+"${inputs[@]}"}; then
+              echo "stop=$workflow could not be started" >> "$GITHUB_OUTPUT"
+              echo "details=It must exist on main and have a workflow_dispatch trigger." >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+  # Waits for the checks and moves main. Why it pushes the tested commit itself instead of using the
+  # pull request's merge button: the button would make a new commit that nothing has tested. GitHub
+  # marks the pull request as merged when main holds its commit. [Claude Opus 5.6, 2026-12-23]
+  land:
+    name: Wait for the checks and move main
+    needs: [decide, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.stop == '' && needs.publish.outputs.commit != '' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    permissions:
+      contents: write # moves main
+      pull-requests: read # sees whether someone closed the pull request
+      actions: write # reads the checks, and starts the builds of main afterwards
+    outputs:
+      stop: ${{ steps.wait.outputs.stop || steps.main.outputs.stop }}
+      details: ${{ steps.wait.outputs.details || steps.main.outputs.details }}
+    env:
+      COMMIT: ${{ needs.publish.outputs.commit }}
+      PR: ${{ needs.publish.outputs.pr }}
+      BASE: ${{ needs.decide.outputs.base }}
+      TARGET: ${{ needs.decide.outputs.target }}
+    steps:
+      # Only runs of this exact commit count (head_sha). Every job in them must have succeeded, except
+      # those that skip themselves here, and every name in REQUIRED_JOBS must be among the successes.
+      # A question that GitHub does not answer is asked again, never taken as a yes.
+      # [Claude Opus 5.6, 2026-12-23]
+      - name: Wait for the checks
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e -uo pipefail
+          stop() {
+            echo "stop=$1" >> "$GITHUB_OUTPUT"
+            { echo 'details<<END_OF_DETAILS'; printf '%s\n' "$2"; echo END_OF_DETAILS; } >> "$GITHUB_OUTPUT"
+            echo "::warning title=Upstream sync stopped::$1"
+            exit 0
+          }
+          results=$RUNNER_TEMP/results.tsv
+          pending=$CHECK_WORKFLOWS
+          for try in $(seq "$POLL_TRIES"); do
+            pending=''
+            : > "$results"
+            for workflow in $CHECK_WORKFLOWS; do
+              run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$COMMIT&event=workflow_dispatch&per_page=1" \
+                --jq '.workflow_runs[0] | select(. != null) | "\(.id) \(.status) \(.head_sha)"') || run=''
+              read -r id status sha <<< "$run" || true
+              if [ "${status:-}" != completed ] || [ "${sha:-}" != "$COMMIT" ]; then pending="$pending $workflow"; continue; fi
+              gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" \
+                --jq '.jobs[] | [.conclusion, .name, .html_url] | @tsv' >> "$results" || pending="$pending $workflow"
+            done
+            if [ -z "$pending" ]; then break; fi
+            if [ "$try" -lt "$POLL_TRIES" ]; then sleep "$POLL_SECONDS"; fi
+          done
+          if [ -n "$pending" ]; then stop 'checks did not start or finish in time' "Still waiting for:$pending"; fi
+          bad=$(awk -F '\t' '$1 != "success" && $1 != "skipped" { printf "- [%s](%s): %s\n", $2, $3, $1 }' "$results")
+          missing=$(printf '%s\n' "$REQUIRED_JOBS" | sed '/^$/d' | while IFS= read -r name; do
+            awk -F '\t' -v name="$name" '$1 == "success" && $2 == name { found = 1 } END { exit !found }' "$results" || echo "- $name: no successful run"
+          done)
+          if [ -n "$bad$missing" ]; then
+            stop 'a check failed or is missing' "$(printf '%s\n%s\n\nPull request: #%s' "$bad" "$missing" "$PR" | sed '/./,$!d')"
+          fi
+          echo passed=true >> "$GITHUB_OUTPUT"
+
+      - name: Checkout main
+        if: steps.wait.outputs.passed == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The commit is taken from sync/upstream, which must still hold exactly what was tested. A plain
+      # push, never forced: if main moved while the checks ran, nothing is pushed and the next run
+      # starts again from the new main. That is normal, so it opens no issue. [Claude Opus 5.6, 2026-12-23]
+      - name: Move main
+        id: main
+        if: steps.wait.outputs.passed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stop() {
+            echo "stop=$1" >> "$GITHUB_OUTPUT"
+            { echo 'details<<END_OF_DETAILS'; printf '%s\n' "$2"; echo END_OF_DETAILS; } >> "$GITHUB_OUTPUT"
+            echo "::warning title=Upstream sync stopped::$1"
+            exit 0
+          }
+          if [ "$(git rev-parse --quiet --verify "refs/remotes/origin/$SYNC_BRANCH" || true)" != "$COMMIT" ]; then
+            stop "$SYNC_BRANCH changed while the checks ran" "It no longer holds the tested commit $COMMIT. If the new commits are yours, finish the merge by hand."
+          fi
+          if [ "$(git show -s --format=%P "$COMMIT")" != "$BASE $TARGET" ]; then
+            stop 'the merge is not what was asked for' "Expected one merge commit of main ($BASE) and upstream ($TARGET)."
+          fi
+          if [ "$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq .state)" != OPEN ]; then
+            stop 'the pull request was closed' "Someone closed #$PR while the checks ran, so main was left alone. The next daily run opens a new one; turn the workflow off to stop that."
+          fi
+          moved() {
+            echo 'main moved while the checks ran; the next run starts again from there.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          if [ "$(git rev-parse refs/remotes/origin/main)" != "$BASE" ]; then moved; fi
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
+          if ! git push origin "$COMMIT:refs/heads/main" 2> "$RUNNER_TEMP/push.log"; then
+            cat "$RUNNER_TEMP/push.log"
+            git fetch --quiet origin main
+            if [ "$(git rev-parse refs/remotes/origin/main)" != "$BASE" ]; then moved; fi
+            stop 'GitHub refused the push to main' "$(echo 'What git said:'; echo; echo '~~~text'; tail -n 20 "$RUNNER_TEMP/push.log"; echo '~~~')"
+          fi
+          echo "main is now $COMMIT" >> "$GITHUB_STEP_SUMMARY"
+          echo landed=true >> "$GITHUB_OUTPUT"
+
+      # A push with the job token starts nothing, so main would have no build to download and
+      # SonarQube would show an old main. A failure here is only a warning: main has landed.
+      # [Claude Opus 5.6, 2026-12-23]
+      - name: Build and analyze main
+        if: steps.main.outputs.landed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in javms-ci.yml sonarqube.yml; do
+            gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::Could not start $workflow on main."
+          done
+
+  # Keeps one issue open while the sync is stuck, and closes it when it is not. Says nothing when all
+  # is well. Why the run turns red only if the issue could not be written: GitHub mails about red
+  # runs, and one notice is enough. [Claude Opus 5.6, 2026-12-23]
+  report:
+    name: Report
+    needs: [decide, merge, publish, land]
+    if: ${{ always() && github.repository == 'Git-North/javms' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      TITLE: The upstream sync needs a person
+      ACTION: ${{ needs.decide.outputs.action }}
+      STOP: ${{ needs.decide.outputs.stop || needs.merge.outputs.stop || needs.publish.outputs.stop || needs.land.outputs.stop }}
+      DETAILS: ${{ needs.decide.outputs.details || needs.merge.outputs.details || needs.publish.outputs.details || needs.land.outputs.details }}
+      RESULTS: ${{ needs.decide.result }} ${{ needs.merge.result }} ${{ needs.publish.result }} ${{ needs.land.result }}
+      TARGET: ${{ needs.decide.outputs.target }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # The issue's text is replaced at every run, which notifies nobody; a comment, which does, is
+      # added only when the reason is a new one. [Claude Opus 5.6, 2026-12-23]
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e -uo pipefail
+          case "$RESULTS" in
+            *failure* | *cancelled*) STOP=${STOP:-'a job of the workflow broke off'} ;;
+          esac
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" 2> /dev/null | head -n 1)
+          if [ -z "$STOP" ]; then
+            # pr-only: a person's merge still waits, so the issue stays. [Claude Opus 5.6, 2026-12-23]
+            if [ -n "$open" ] && [ "$ACTION" != pr-only ]; then
+              gh issue close "$open" --repo "$GITHUB_REPOSITORY" || echo "::warning::Could not close issue $open."
+            fi
+            exit 0
+          fi
+          {
+            echo "**Why:** $STOP"
+            echo
+            echo "\`main\` was not changed. The sync tries again every day and closes this issue when it is through."
+            echo
+            printf '%s\n' "$DETAILS"
+            echo
+            echo '**What to do:** if it does not clear up by itself, merge by hand as described in FORK.md under "When the sync stops", or ask Claude Code to do it.'
+            echo
+            echo "Upstream commit: \`${TARGET:-unknown}\`. [Last run]($RUN_URL)"
+          } > "$RUNNER_TEMP/issue.md"
+          cat "$RUNNER_TEMP/issue.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$open" ]; then
+            before=$(gh issue view "$open" --repo "$GITHUB_REPOSITORY" --json body --jq .body | head -n 1 | tr -d '\r')
+            if gh issue edit "$open" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/issue.md"; then
+              if [ "$before" != "**Why:** $STOP" ]; then
+                gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "The reason changed: $STOP" || true
+              fi
+              exit 0
+            fi
+          elif gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"; then
+            exit 0
+          fi
+          echo "::error title=Upstream sync stopped::$STOP. No issue could be written (Settings > General > Features > Issues), so this run fails instead; the reason is in its summary."
+          exit 1

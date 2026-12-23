@@ -1,6 +1,11 @@
-javm
+/javm
+/javms
+/javms.exe
 coverage.html
 dist/
 .tmp
 .idea
 *.out
+node_modules/
+# Rust build output
+target/

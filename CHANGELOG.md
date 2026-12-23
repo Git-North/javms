@@ -1,5 +1,229 @@
 # Changelog
 
+## [1.0.1](https://github.com/felipebz/javm/compare/v1.0.0...v1.0.1) (2026-11-25)
+
+
+### Bug Fixes
+
+* **init:** use CRLF line endings for cmd wrapper ([27ebaed](https://github.com/felipebz/javm/commit/27ebaeda6ab6653203dafb4dfc501fdd948c097e))
+* **install:** retry Windows promotion on locked files ([9855ffe](https://github.com/felipebz/javm/commit/9855ffe9373c36afdbf121a2c3922b24114cac69))
+* **install:** use package filename for archive extension, fixes GraalVM installation ([bb14a51](https://github.com/felipebz/javm/commit/bb14a51aa5133778c4ae7221da06d4b02b2bfbdc))
+* send javm User-Agent on HTTP requests ([9af7858](https://github.com/felipebz/javm/commit/9af7858e2dcb5bb705eaa5a3799017b5f41acaa8))
+* **version:** match plain selectors as numeric prefixes ([861f18a](https://github.com/felipebz/javm/commit/861f18a1cd97d9bfa928c00415c2d64c2e03c621))
+
+## [1.0.0](https://github.com/felipebz/javm/compare/v0.17.0...v1.0.0) (2026-11-22)
+
+
+### Features
+
+* **cli:** look for .java-version in parent directories ([3653f51](https://github.com/felipebz/javm/commit/3653f51b7aa89e87b25890c207b903668b4ca825))
+
+
+### Bug Fixes
+
+* **alias:** link aliases to resolved JDK paths ([661af35](https://github.com/felipebz/javm/commit/661af3585126c1e927adca4fcf7c9350c8d9eab1))
+* **alias:** reject version selector names ([9463efb](https://github.com/felipebz/javm/commit/9463efb953f2a90d981a6d1c5eb681765f6bde0b))
+* **alias:** report unset aliases as not found ([2f5b006](https://github.com/felipebz/javm/commit/2f5b00610c651e33614c83f320c4602fd1d6e213))
+* **cache:** warn on discovery cache invalidation failures ([d75c2b9](https://github.com/felipebz/javm/commit/d75c2b97635f0da37d557717298e322e02b7617b))
+* **cache:** warn on discovery cache save failures ([0e458bf](https://github.com/felipebz/javm/commit/0e458bfdef8b9df4614a384ae40b7d78a5510906))
+* **cli:** fail with exit 2 when no version and no usable .java-version ([485142c](https://github.com/felipebz/javm/commit/485142cc990d1559524d8a21f764f608cf66e869))
+* **cli:** point command line errors to help ([8b2a50d](https://github.com/felipebz/javm/commit/8b2a50da7020a98e65f3db4704aeb869ae192b00))
+* **cli:** preserve backslashes in quoted paths ([d7fa278](https://github.com/felipebz/javm/commit/d7fa278328e6d4171c668c512a0027667777cc76))
+* **command:** report unknown subcommands as usage errors ([c8a53c0](https://github.com/felipebz/javm/commit/c8a53c0cac054bc448dc3e8ad1c1cab01871d6b6))
+* **current:** detect JDK run by macOS launcher ([5a6de54](https://github.com/felipebz/javm/commit/5a6de54162292634318295bde0ab68904aa5318c))
+* **current:** report discovered JDKs and fail when none is active ([66c5b4f](https://github.com/felipebz/javm/commit/66c5b4f3640c7869b1b77e80d3a63096b103eee5))
+* **default:** migrate legacy default alias handling ([3ba72ae](https://github.com/felipebz/javm/commit/3ba72ae0550c486c6d1619a5f4f3ea25b3407c8b))
+* **default:** print default when selector is omitted ([08cd6d6](https://github.com/felipebz/javm/commit/08cd6d672aa3ceff39ba0380eecdd38780716027))
+* **default:** reject uninstalled defaults and warn when a default stops resolving ([85d026f](https://github.com/felipebz/javm/commit/85d026f46c27d0c310ce6a5a27ac3f44899c0296))
+* **deps:** update module golang.org/x/term to v0.48.0 ([bb1abe8](https://github.com/felipebz/javm/commit/bb1abe8d5c07bf77de57a565f768f7e4511f7d00))
+* **deps:** update module golang.org/x/term to v0.48.0 ([c99f918](https://github.com/felipebz/javm/commit/c99f91836036aeb07c475a56e719d3d94f39c277))
+* **disco:** detect unknown distributions from HTTP errors ([cddc2ad](https://github.com/felipebz/javm/commit/cddc2ad1fd42de66bed0eb3e2a92b79a20c57c23))
+* **disco:** reject distribution names with wrong case ([3b24cdc](https://github.com/felipebz/javm/commit/3b24cdcfccb1ccfd56090c96e43594c61b73c2eb))
+* **discovery:** keep commands working with a broken managed JDK ([9bcaebd](https://github.com/felipebz/javm/commit/9bcaebd59d5f35b6dec08b068da24e3783a9ce05))
+* **distribution:** reject unknown Disco distributions ([33f40e3](https://github.com/felipebz/javm/commit/33f40e33787d5a20c1ddc2ceb1b5cb44fbc2efaf))
+* **error:** sanitize terminal text in errors ([d735c75](https://github.com/felipebz/javm/commit/d735c75c9c7afbca635d995deca1a4d004577a6d))
+* **exec:** preserve child exit status and signals ([47fe829](https://github.com/felipebz/javm/commit/47fe829cf80a30c7295c5113ce977cbcc538c822))
+* **exec:** suggest --jdk for selector-like commands ([3047c8c](https://github.com/felipebz/javm/commit/3047c8cc701c8ffa375f97c616e5957627e04c0c))
+* harden selector and archive path parsing found by fuzzing ([f69f655](https://github.com/felipebz/javm/commit/f69f655922777efc012fed4bc7343ed89d0e941e))
+* **help:** standardize command usage text ([78dab29](https://github.com/felipebz/javm/commit/78dab29311e3c6d5249d1dbb9e11d76cc5a6e805))
+* **init:** reject incomplete cmd environment updates ([69e04da](https://github.com/felipebz/javm/commit/69e04da636197392d5516c17b03fcea031d210a3))
+* **init:** reuse PowerShell init script files ([c3e22b7](https://github.com/felipebz/javm/commit/c3e22b702af7c921ec02d8d441917b7875c74747))
+* **link:** avoid duplicate paths in symlink errors ([0714253](https://github.com/felipebz/javm/commit/0714253029cc8d597ef596f331bf5d8d94cc2b6d))
+* **link:** log old target when removing alias links ([5e8c0f7](https://github.com/felipebz/javm/commit/5e8c0f77316f461562555a6b62ab80246825c8e3))
+* **link:** log old target when removing alias links ([c15a382](https://github.com/felipebz/javm/commit/c15a382337721cf79dcbf7a5b19f22299ff0b8ef))
+* **link:** register external JDKs by path ([acfe827](https://github.com/felipebz/javm/commit/acfe827923e745ffa762dec3a675426c7ecbe3e0))
+* **link:** warn instead of failing when convenience links cannot be created ([8e8da4c](https://github.com/felipebz/javm/commit/8e8da4cb13b3a2186bbf7131b3e76ab4c0608135))
+* **log:** prefix non-info messages by level ([6768033](https://github.com/felipebz/javm/commit/676803366c79f08d3e7889964cb2a66ddef8305f))
+* **ls-remote:** align output columns with distribution ([ad1710d](https://github.com/felipebz/javm/commit/ad1710db4be4f8eacc9d1d14c16451c8bd6a44fb))
+* **ls-remote:** support distribution selectors ([86b802e](https://github.com/felipebz/javm/commit/86b802edf8cda3346d376230cfb8e54e36e49e91))
+* **ls:** align columns when rows have empty cells ([73f267d](https://github.com/felipebz/javm/commit/73f267d34dd9bae6d4d6fa8c5cbc1df7528d5c53))
+* **ls:** group JDKs found through multiple sources ([4cff5c3](https://github.com/felipebz/javm/commit/4cff5c3105e2ac5e8d9212ce6fd2b1446a1be207))
+* **selector:** accept trailing newlines and skip invalid pin files ([709ce61](https://github.com/felipebz/javm/commit/709ce6109be69796b19df7f2687619b366da0745))
+* **selector:** hint modern syntax for legacy Java versions ([d7ba0a8](https://github.com/felipebz/javm/commit/d7ba0a84d2d59a8d2b360be931f8b72381f6d45f))
+* **shell:** restore JAVA_HOME on deactivate in bash and zsh ([e4b18a0](https://github.com/felipebz/javm/commit/e4b18a0d0a9973eee1506513fb75d05a6c7eaf7f))
+* **shell:** undo only the PATH and JAVA_HOME changes javm made ([fc973c5](https://github.com/felipebz/javm/commit/fc973c5fb77722404268bdd474deff4eb6b28c07))
+* **state:** keep lock files in hidden locks directory ([1ae8884](https://github.com/felipebz/javm/commit/1ae88847cc8f647e41af57d300185f587df389c4))
+* **uninstall:** refresh alias links after removal ([8862917](https://github.com/felipebz/javm/commit/8862917bca22032ca68414a0331e857a3a6dada9))
+* **uninstall:** refuse ambiguous version selectors ([2ddbd05](https://github.com/felipebz/javm/commit/2ddbd05bb4b9fe262378a846b878f186ebae9321))
+* **uninstall:** relink pins to discovered JDKs after removal ([c1c3629](https://github.com/felipebz/javm/commit/c1c3629b22f00e5a672e64a208b86dac77dfe55e))
+* **uninstall:** report pin selection changes ([75349cf](https://github.com/felipebz/javm/commit/75349cfa5938f73f71dd71056cf8d0b215d9e70b))
+* **uninstall:** use macOS bundle path in default link test ([e655f70](https://github.com/felipebz/javm/commit/e655f708c0c5ab2e96b4e1b836bd674f5a4c8d00))
+* **uninstall:** warn when pins stop resolving ([2e237e2](https://github.com/felipebz/javm/commit/2e237e237fb5c551386719f8ef0f62bcfb7c6ffc))
+* **version:** use Go build info for version output ([1e9cf2f](https://github.com/felipebz/javm/commit/1e9cf2f9cbb996325461f17b88d0321c82fb5b3a))
+
+
+### Miscellaneous Chores
+
+* bump version to 1.0.0 ([7a651da](https://github.com/felipebz/javm/commit/7a651dad481fa3300b20b7c9ecbc98fb09887fc9))
+
+## [0.17.0](https://github.com/felipebz/javm/compare/v0.16.0...v0.17.0) (2026-11-18)
+
+
+### Features
+
+* **ls:** introduce colorized output and enhanced styling ([88aa49f](https://github.com/felipebz/javm/commit/88aa49fb3cf96902198e5d34c8f377ea4f973b46))
+* **update:** add command to update installed JDKs ([018e92d](https://github.com/felipebz/javm/commit/018e92d5ab1620a4bdde799d0ca0e3f2fe13fea6))
+
+
+### Bug Fixes
+
+* **archive:** reject unsafe symlinks and hardlinks during extraction ([fa4b2bb](https://github.com/felipebz/javm/commit/fa4b2bb4517c8e8f20358a3e0436a2c635e2b019))
+* **ci:** read JAVA_HOME using optional env access in nushell ([35e7552](https://github.com/felipebz/javm/commit/35e7552acf365073598f6992c17ef67d7b4a0fcb))
+* **deps:** update module github.com/spf13/pflag to v1.1.0 ([b10cccc](https://github.com/felipebz/javm/commit/b10cccc161076a9d2389d3591c3c3bb308055839))
+* **deps:** update module github.com/spf13/pflag to v1.1.0 ([6d36d7a](https://github.com/felipebz/javm/commit/6d36d7a5a50f6aea537ea78b8860651fd9526e81))
+* **deps:** update module github.com/ulikunitz/xz to v0.5.17 ([#102](https://github.com/felipebz/javm/issues/102)) ([d38d7ea](https://github.com/felipebz/javm/commit/d38d7ea981ec62f341c0ae593886b020728b358f))
+* **deps:** update module golang.org/x/sys to v0.49.0 ([80cfc31](https://github.com/felipebz/javm/commit/80cfc3166834d2fc8861348667e41204baf4fa3c))
+* **deps:** update module golang.org/x/sys to v0.49.0 ([8ee3908](https://github.com/felipebz/javm/commit/8ee39087b5a8727531275ee8665e02ff62c25136))
+* **deps:** update module golang.org/x/sys to v0.50.0 ([3764bdc](https://github.com/felipebz/javm/commit/3764bdc7c4a6823915435f9a20ee9af48b2c8530))
+* **deps:** update module golang.org/x/sys to v0.50.0 ([15eeac9](https://github.com/felipebz/javm/commit/15eeac9734d5f820c665e23fcdbe0cef810a434e))
+* **deps:** update module golang.org/x/term to v0.47.0 ([26dca5b](https://github.com/felipebz/javm/commit/26dca5b32c63c70f25d47d7efe735185fe26f6cf))
+* **deps:** update module golang.org/x/term to v0.47.0 ([92520b4](https://github.com/felipebz/javm/commit/92520b4a09b6dc1f8b944703b2d53c5a3f55df9f))
+* **install:** ensure symlink containment checks use physical paths ([f5b54c2](https://github.com/felipebz/javm/commit/f5b54c28027ad11540f5fe31e70c741414d2d788))
+* **install:** prefer Zulu rebuilds and non-FX packages ([9d93877](https://github.com/felipebz/javm/commit/9d938773c60470dac7ad45311e2445013baab6fd))
+* **link:** keep relinking after pruning a stale interim link ([8eb55e9](https://github.com/felipebz/javm/commit/8eb55e96d412ac24c852b917921a3901a553b4a4))
+* **output:** sanitize terminal text to prevent unsafe escape sequences ([c8f9bd0](https://github.com/felipebz/javm/commit/c8f9bd03d9725adf00e853a9abff2da0436f9c21))
+* **shell:** validate environment records and managed JDK paths ([c0c20c4](https://github.com/felipebz/javm/commit/c0c20c46a31d7a3bcdb668c1a4a3f4b6cb508517))
+
+## [0.16.0](https://github.com/felipebz/javm/compare/v0.15.3...v0.16.0) (2026-09-10)
+
+
+### Features
+
+* **ls:** show selectors that resolve to each JDK ([6ed97f4](https://github.com/felipebz/javm/commit/6ed97f47d734f3669639a094cc28f3c4e01e868a))
+
+## [0.15.3](https://github.com/felipebz/javm/compare/v0.15.2...v0.15.3) (2026-09-09)
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/sys to v0.48.0 ([ab52d32](https://github.com/felipebz/javm/commit/ab52d32b92154ee785f9ebe3c5d8849212644750))
+* **deps:** update module golang.org/x/sys to v0.48.0 ([071b136](https://github.com/felipebz/javm/commit/071b136f383aa765294d9c87dd0c9ff3739d6cfb))
+* **deps:** update module golang.org/x/term to v0.46.0 ([ce94a34](https://github.com/felipebz/javm/commit/ce94a34a76f750481817063ce7b96fdb32ba9213))
+* **deps:** update module golang.org/x/term to v0.46.0 ([9802413](https://github.com/felipebz/javm/commit/9802413cbaeff0c0fb621927c0f3cb8ae612a695))
+* **install:** use build-free directories for managed JDKs (25.0.4.1+1 -&gt; 25.0.4.1) ([a142656](https://github.com/felipebz/javm/commit/a1426563f23ceee24a2d439e4f24071183195543))
+* **version:** ensure complete Java version preservation and build-independent comparison ([aefdf61](https://github.com/felipebz/javm/commit/aefdf61f9bbfa2d5a0ba5405016f8d1fb2697277))
+
+## [0.15.2](https://github.com/felipebz/javm/compare/v0.15.1...v0.15.2) (2026-09-07)
+
+
+### Bug Fixes
+
+* **version:** support complete Java version ordering and selection ([65bccdf](https://github.com/felipebz/javm/commit/65bccdf1d9c32d0de74d97af8a50c2c8f7ebf1bc))
+
+## [0.15.1](https://github.com/felipebz/javm/compare/v0.15.0...v0.15.1) (2026-08-27)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/sirupsen/logrus to v1.10.2 ([d3bb559](https://github.com/felipebz/javm/commit/d3bb5598eec16b9efab520cd0f488051b98c5049))
+* **deps:** update module github.com/sirupsen/logrus to v1.10.2 ([e4a3812](https://github.com/felipebz/javm/commit/e4a381210aefe7d34c2548edb814b83daacabe93))
+* **exec:** preserve child arguments after separator ([f4c469c](https://github.com/felipebz/javm/commit/f4c469cff7dd8a7590cf019cdc39627de91a898b))
+* **exec:** replace separator with explicit JDK option ([272c795](https://github.com/felipebz/javm/commit/272c795aba7864927a7f86582f3bfe7f39c5d456))
+* **pwsh:** preserve single arguments in shell integration ([cff69f9](https://github.com/felipebz/javm/commit/cff69f96137d714270eb02a8d7f7f49e1c5d5ac1))
+* **shell:** ensure `--fd3` flag is correctly placed and scoped in environment commands ([e741cf7](https://github.com/felipebz/javm/commit/e741cf7af16c5b53f06cd844ee8416096391869b))
+
+## [0.15.0](https://github.com/felipebz/javm/compare/v0.14.1...v0.15.0) (2026-08-25)
+
+
+### Features
+
+* **exec:** add `javm exec` command to execute with specific JDK context ([e6b9059](https://github.com/felipebz/javm/commit/e6b9059ea968a55c05913a42c57dca13ad5cacef))
+
+## [0.14.1](https://github.com/felipebz/javm/compare/v0.14.0...v0.14.1) (2026-08-23)
+
+
+### Bug Fixes
+
+* **discovery:** include linked JDKs in local discovery ([35cbca2](https://github.com/felipebz/javm/commit/35cbca27e218469e4fbfad42633fc3ab0280bd72))
+
+## [0.14.0](https://github.com/felipebz/javm/compare/v0.13.4...v0.14.0) (2026-08-23)
+
+
+### Features
+
+* **installer:** make attestation verification opt-in ([cf0864a](https://github.com/felipebz/javm/commit/cf0864a7a9b0b45a508dabe15af9753131a6bf01))
+
+## [0.13.4](https://github.com/felipebz/javm/compare/v0.13.3...v0.13.4) (2026-08-21)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/sirupsen/logrus to v1.10.1 ([da504cf](https://github.com/felipebz/javm/commit/da504cf201200735157e8b8b1079ef2ffbd90357))
+* **deps:** update module github.com/sirupsen/logrus to v1.10.1 ([f2d0b1f](https://github.com/felipebz/javm/commit/f2d0b1f6cb244f6160d46f2861d443e01850f7af))
+* **discovery:** add JDK discovery warnings and improve error propagation ([3a51c68](https://github.com/felipebz/javm/commit/3a51c68c524bcef2fe3c381bd2bba589aca47e0f))
+
+## [0.13.3](https://github.com/felipebz/javm/compare/v0.13.2...v0.13.3) (2026-08-17)
+
+
+### Bug Fixes
+
+* **cli:** apply ls filters and strengthen output tests ([b369f67](https://github.com/felipebz/javm/commit/b369f6735fd60b246d6c4bcd5fb7d899a1f8e1e3))
+* **cli:** improve shell integration error handling and add detailed tests ([50b6970](https://github.com/felipebz/javm/commit/50b697086f8be5c4cb1759136622d3b76f7d71ae))
+* **cli:** standardize argument validation and error handling across commands ([19b3b71](https://github.com/felipebz/javm/commit/19b3b7128208cd28831a7627b3fe5271db32943f))
+* **deps:** update module github.com/sirupsen/logrus to v1.10.0 ([d927432](https://github.com/felipebz/javm/commit/d927432f224fd3e3a8ba4719759a57436ba5059a))
+* **deps:** update module github.com/sirupsen/logrus to v1.10.0 ([13de4c1](https://github.com/felipebz/javm/commit/13de4c11647968640224695a127f63b10d8c048e))
+* **deps:** update module golang.org/x/sys to v0.47.0 ([5dc292a](https://github.com/felipebz/javm/commit/5dc292a6a483470de943a2021cd102e8c97da5b6))
+* **deps:** update module golang.org/x/sys to v0.47.0 ([93e70e2](https://github.com/felipebz/javm/commit/93e70e220354e8787da9d06c8bbb2ab153b35d00))
+* **deps:** update module golang.org/x/term to v0.45.0 ([5b480f9](https://github.com/felipebz/javm/commit/5b480f9d460da34c45c41368c571be936db5c399))
+* **deps:** update module golang.org/x/term to v0.45.0 ([cf17474](https://github.com/felipebz/javm/commit/cf174749124fc91dd727f8fc6109772da433cd71))
+* **discovery:** propagate context through scans and subprocesses ([afbdf46](https://github.com/felipebz/javm/commit/afbdf4646d3358cdf63d3cd7f2002d1ef91379af))
+* **install:** handle macOS-specific Java home path for legal file validation ([eb6d186](https://github.com/felipebz/javm/commit/eb6d1862dfd80407fbed71de16744b93d81c71a9))
+* **install:** support Windows archive path separators ([7892e34](https://github.com/felipebz/javm/commit/7892e348f7693fe2a4366184b1f707edca986908))
+* **state:** make configuration writes atomic and concurrency-safe ([668e2da](https://github.com/felipebz/javm/commit/668e2da247692e0664af3b9be9836d94369e33b7))
+
+## [0.13.2](https://github.com/felipebz/javm/compare/v0.13.1...v0.13.2) (2026-08-08)
+
+
+### Bug Fixes
+
+* **discovery:** make cache lifecycle consistent and resilient ([274f4e5](https://github.com/felipebz/javm/commit/274f4e58f337842158d0cf9cca0df8c74965148b))
+* **install:** handle progress termination and copy errors gracefully ([14aac95](https://github.com/felipebz/javm/commit/14aac956d7ba534caa85edfd3979bf80d185b871))
+* **security:** prevent shell injection via default version ([c7ad4da](https://github.com/felipebz/javm/commit/c7ad4da4cb8325b0831245895c57c09e373255cf))
+
+## [0.13.1](https://github.com/felipebz/javm/compare/v0.13.0...v0.13.1) (2026-08-08)
+
+
+### Bug Fixes
+
+* prevent path traversal in alias names ([dd26ea7](https://github.com/felipebz/javm/commit/dd26ea732626415e37328888b0fb79b1fa43e77c))
+* prevent usage message when `install` command is canceled ([13b6d3b](https://github.com/felipebz/javm/commit/13b6d3bc274f13c6bab0f6df930bb20740bb7706))
+
+## [0.13.0](https://github.com/felipebz/javm/compare/v0.12.2...v0.13.0) (2026-08-06)
+
+
+### Features
+
+* add CMD support for `javm init` (closes [#58](https://github.com/felipebz/javm/issues/58)) ([8e758bb](https://github.com/felipebz/javm/commit/8e758bbe5d1ec1b75007fbc77ff2777ec933f700))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/masterminds/semver/v3 to v3.5.0 ([4241a8e](https://github.com/felipebz/javm/commit/4241a8e6d443f0538a349ad1a61ac481d317aa08))
+* **deps:** update module github.com/masterminds/semver/v3 to v3.5.0 ([63b7765](https://github.com/felipebz/javm/commit/63b7765f6b75d94b46633114fb52f5e2e4adfbba))
+* **deps:** update module github.com/schollz/progressbar/v3 to v3.19.1 ([#75](https://github.com/felipebz/javm/issues/75)) ([e498d3d](https://github.com/felipebz/javm/commit/e498d3d9de4e017f35992973ce59ef3259fb4586))
+* **deps:** update module github.com/ulikunitz/xz to v0.5.16 ([22f5d7e](https://github.com/felipebz/javm/commit/22f5d7ed8bd36a5a479821a738026099b7168342))
+* **deps:** update module github.com/ulikunitz/xz to v0.5.16 ([09971aa](https://github.com/felipebz/javm/commit/09971aae3d9f9affc6ef5d2ee514f21ca7cae2b3))
+
 ## [0.12.2](https://github.com/felipebz/javm/compare/v0.12.1...v0.12.2) (2026-02-04)
 
 

@@ -1,7 +1,10 @@
 package command
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/felipebz/javm/cfg"
+	"github.com/felipebz/javm/internal/state"
 	"github.com/spf13/cobra"
 )
 
@@ -25,6 +29,9 @@ var fishInitScript string
 //go:embed shellscripts/javm.nu
 var nuInitScript string
 
+//go:embed shellscripts/javm.cmd
+var cmdInitScript string
+
 var shellScripts = map[string]string{
 	"powershell": pwshInitScript,
 	"pwsh":       pwshInitScript,
@@ -32,6 +39,7 @@ var shellScripts = map[string]string{
 	"zsh":        bashInitScript,
 	"fish":       fishInitScript,
 	"nu":         nuInitScript,
+	"cmd":        cmdInitScript,
 }
 
 var getExecutablePath = realGetExecutablePath
@@ -39,17 +47,17 @@ var writePowerShellInitScript = realWritePowerShellInitScript
 
 func NewInitCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "init [shell]",
-		Short: "Print shell integration script for javm",
-		Args:  cobra.ExactArgs(1),
+		Use:   "init <shell>",
+		Short: "Print the shell integration script",
+		Args:  UsageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			shell := strings.ToLower(args[0])
 			script, ok := shellScripts[shell]
 			if !ok {
-				return fmt.Errorf("unsupported shell: %s\nSupported shells: %s",
-					shell,
+				return UsageError(fmt.Errorf("unsupported shell: %s\nSupported shells: %s",
+					sanitizeTerminalText(shell),
 					strings.Join(sortedShells(), ", "),
-				)
+				))
 			}
 
 			executable, err := getExecutablePath()
@@ -57,14 +65,32 @@ func NewInitCommand() *cobra.Command {
 				return err
 			}
 
-			script = strings.NewReplacer("::JAVM::", executable).Replace(script)
+			executable, err = escapeExecutablePath(shell, executable)
+			if err != nil {
+				return err
+			}
+			script = strings.NewReplacer("::JAVMS::", executable).Replace(script)
 
-			defaultFile := filepath.Join(cfg.Dir(), "default-version")
-			if data, err := os.ReadFile(defaultFile); err == nil {
-				ver := strings.TrimSpace(string(data))
-				if ver != "" {
-					script += "\n" + "javm use " + ver + "\n"
-				}
+			// An invalid default-version still counts as configured: the
+			// script runs `use --default`, which explains the problem instead
+			// of leaving the shell without its wrapper.
+			_, defaultErr := readDefaultVersion()
+			defaultConfigured := defaultErr == nil || errors.Is(defaultErr, ErrUsage)
+			if defaultErr != nil && !defaultConfigured && !os.IsNotExist(defaultErr) {
+				return defaultErr
+			}
+			if shell == "cmd" {
+				defaultInit := strings.Join([]string{
+					`if /i "%~1"=="use" goto javms_dispatch`,
+					`if /i "%~1"=="deactivate" goto javms_dispatch`,
+					`if not defined _JAVMS_DEFAULT_INITIALIZED goto javms_initialize_default`,
+				}, "\n")
+				script = strings.ReplaceAll(script, "::JAVMS_DEFAULT_INIT::", defaultInit)
+				// cmd.exe can miss goto labels in a batch file with bare LF
+				// line endings, and the embedded script is checked out with LF.
+				script = strings.ReplaceAll(strings.ReplaceAll(script, "\r\n", "\n"), "\n", "\r\n")
+			} else if defaultConfigured || switchIsOn() { // `use --default` also applies the switch. [Claude, 2026-11-30]
+				script += "\njavms use --default\n"
 			}
 
 			if shell == "pwsh" || shell == "powershell" {
@@ -72,13 +98,59 @@ func NewInitCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "& '%s'\n", scriptPath)
+				scriptPath, err = escapeExecutablePath(shell, scriptPath)
+				if err != nil {
+					return err
+				}
+				if _, err := fmt.Fprintf(cmd.OutOrStdout(), "& '%s'\n", scriptPath); err != nil {
+					return fmt.Errorf("write PowerShell initialization: %w", err)
+				}
 				return nil
 			}
 
-			fmt.Fprint(cmd.OutOrStdout(), script)
+			if _, err := fmt.Fprint(cmd.OutOrStdout(), script); err != nil {
+				return fmt.Errorf("write shell initialization: %w", err)
+			}
 			return nil
 		},
+	}
+}
+
+// escapeBatchValue protects percent signs, which cmd.exe expands even inside a
+// quoted SET assignment. Double quotes cannot occur in Windows file names.
+func escapeBatchValue(value string) string {
+	return strings.ReplaceAll(value, "%", "%%")
+}
+
+func escapeExecutablePath(shell, value string) (string, error) {
+	if strings.ContainsAny(value, "\r\n\x00") {
+		return "", fmt.Errorf("executable path contains a forbidden control character")
+	}
+	switch shell {
+	case "cmd":
+		return escapeBatchValue(value), nil
+	case "powershell", "pwsh":
+		return strings.ReplaceAll(value, "'", "''"), nil
+	case "fish":
+		return strings.NewReplacer(
+			`\`, `\\`,
+			`"`, `\"`,
+			`$`, `\$`,
+			`(`, `\(`,
+			`)`, `\)`,
+		).Replace(value), nil
+	case "nu":
+		return strings.NewReplacer(
+			`\`, `\\`,
+			`"`, `\"`,
+		).Replace(value), nil
+	default:
+		return strings.NewReplacer(
+			`\`, `\\`,
+			`"`, `\"`,
+			`$`, `\$`,
+			"`", "\\`",
+		).Replace(value), nil
 	}
 }
 
@@ -104,16 +176,26 @@ func sortedShells() []string {
 	return keys
 }
 
+// realWritePowerShellInitScript stores the script under a content-hash name in
+// JAVMS_HOME, so new shells reuse one file instead of each leaving a temp file.
 func realWritePowerShellInitScript(script string) (string, error) {
-	tempDir := os.TempDir()
-	scriptFile, err := os.CreateTemp(tempDir, "javm-init-*.ps1")
-	if err != nil {
-		return "", err
+	dir := filepath.Join(cfg.Dir(), "init")
+	sum := sha256.Sum256([]byte(script))
+	path := filepath.Join(dir, "javms-init-"+hex.EncodeToString(sum[:8])+".ps1")
+	if existing, err := os.ReadFile(path); err == nil && string(existing) == script {
+		return path, nil
 	}
-	defer scriptFile.Close()
-
-	if _, err := scriptFile.WriteString(script); err != nil {
-		return "", err
+	if err := state.AtomicWriteFile(path, []byte(script), 0o600); err != nil {
+		return "", fmt.Errorf("write PowerShell init script to %s: %w", sanitizeTerminalText(dir), err)
 	}
-	return scriptFile.Name(), nil
+	// Best effort: a script still open in another shell can fail to delete on
+	// Windows and is retried the next time the script changes.
+	if previous, err := filepath.Glob(filepath.Join(dir, "javms-init-*.ps1")); err == nil {
+		for _, old := range previous {
+			if old != path {
+				_ = os.Remove(old)
+			}
+		}
+	}
+	return path, nil
 }

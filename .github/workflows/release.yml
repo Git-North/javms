@@ -6,10 +6,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
-  attestations: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -17,45 +14,53 @@ concurrency:
 
 jobs:
   release:
-    runs-on: ubuntu-24.04
+    # Fork: runs only upstream. release-please and winget publishing are upstream's. [Claude, 2026-11-30]
+    if: github.repository == 'felipebz/javm'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write # release-please commits and tags; GoReleaser publishes the release
+      pull-requests: write # release-please opens and updates the release PR
+      id-token: write # keyless signing for the build provenance attestation
+      attestations: write # stores the attestation
 
     steps:
       - name: Release Please
         id: release
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
 
       - name: Checkout
         if: ${{ steps.release.outputs.release_created == 'true' }}
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - name: Setup Go
         if: ${{ steps.release.outputs.release_created == 'true' }}
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.26.x'
+          go-version: '1.27.x'
           cache: true
 
       - name: Install Syft
         if: ${{ steps.release.outputs.release_created == 'true' }}
-        uses: anchore/sbom-action/download-syft@v0
+        uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
 
       - name: GoReleaser (publish)
         if: ${{ steps.release.outputs.release_created == 'true' }}
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WINGET_GITHUB_TOKEN: ${{ secrets.WINGET_GITHUB_TOKEN }}
 
       - name: Attest Release Assets
         if: ${{ steps.release.outputs.release_created == 'true' }}
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
             dist/**

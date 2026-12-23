@@ -3,6 +3,7 @@ package discovery
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -32,7 +33,7 @@ func TestGetConfigFile(t *testing.T) {
 }
 
 func TestConfig_SaveAndLoadConfig(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "javm-test")
+	tempDir, err := os.MkdirTemp("", "javms-test")
 	if err != nil {
 		t.Fatalf("Failed to create temp directory: %v", err)
 	}
@@ -96,6 +97,15 @@ func TestConfig_SaveAndLoadConfig(t *testing.T) {
 	}
 	if _, err := os.Stat(nonExistentDir); os.IsNotExist(err) {
 		t.Error("Config file should exist after SaveConfig with non-existent directory")
+	}
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(configFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != 0o600 {
+			t.Fatalf("config permissions = %o, want 600", got)
+		}
 	}
 }
 

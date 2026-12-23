@@ -1,6 +1,8 @@
 package discovery
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,6 +13,104 @@ type mockSource struct {
 	name    string
 	enabled bool
 	jdks    []JDK
+	err     error
+	calls   int
+}
+
+func TestManagerRecoversFromCorruptCache(t *testing.T) {
+	cacheFile := filepath.Join(t.TempDir(), "cache.json")
+	if err := os.WriteFile(cacheFile, []byte(`{"last_updated":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	d := NewManager(cacheFile, time.Hour)
+	d.RegisterSource(&mockSource{name: "Mock", jdks: []JDK{{Path: "/jdk", Version: "21.0.1"}}})
+	var warning error
+	d.Warn = func(err error) { warning = err }
+
+	jdks, err := d.DiscoverAll(context.Background())
+	if err != nil {
+		t.Fatalf("DiscoverAll() returned error for corrupt cache: %v", err)
+	}
+	if len(jdks) != 1 || jdks[0].Path != "/jdk" {
+		t.Fatalf("DiscoverAll() did not recover as a cache miss: %#v", jdks)
+	}
+	if !errors.Is(warning, ErrInvalidCache) {
+		t.Fatalf("warning = %v, want ErrInvalidCache", warning)
+	}
+	if _, err := LoadCache(cacheFile); err != nil {
+		t.Fatalf("corrupt cache was not replaced: %v", err)
+	}
+}
+
+func TestNewConfiguredManagerLoadsPersistedConfig(t *testing.T) {
+	configDir := t.TempDir()
+	config := &Config{
+		Enabled:  true,
+		Sources:  map[string]bool{"system": false, "gradle": true},
+		CacheTTL: 37 * time.Minute,
+	}
+	if err := config.SaveConfig(GetConfigFile(configDir)); err != nil {
+		t.Fatal(err)
+	}
+
+	manager, err := NewConfiguredManager(configDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manager.Config.CacheTTL != config.CacheTTL || manager.Config.IsSourceEnabled("system") {
+		t.Fatalf("persisted discovery config was not applied: %#v", manager.Config)
+	}
+	if len(manager.sources) != 5 {
+		t.Fatalf("configured manager has %d sources, want 5", len(manager.sources))
+	}
+}
+
+func TestManagerInvalidatesCacheWhenConfigChanges(t *testing.T) {
+	cacheFile := filepath.Join(t.TempDir(), "cache.json")
+	config := &Config{Enabled: true, Sources: map[string]bool{}, CacheTTL: time.Hour}
+	d := NewManagerWithConfig(cacheFile, config)
+	d.RegisterSource(&mockSource{name: "Mock", jdks: []JDK{{Path: "/jdk", Version: "21.0.1"}}})
+
+	jdks, err := d.DiscoverAll(context.Background())
+	if err != nil || len(jdks) != 1 {
+		t.Fatalf("initial DiscoverAll() = %#v, %v", jdks, err)
+	}
+	config.Sources["Mock"] = false
+	jdks, err = d.DiscoverAll(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jdks) != 0 {
+		t.Fatalf("cache ignored updated source configuration: %#v", jdks)
+	}
+}
+
+func TestManagerForceRefreshPreservesConfigFingerprint(t *testing.T) {
+	cacheFile := filepath.Join(t.TempDir(), "cache.json")
+	config := &Config{Enabled: true, CacheTTL: time.Hour}
+	source := &mockSource{name: "Mock", jdks: []JDK{{Path: "/jdk", Version: "21.0.1"}}}
+	d := NewManagerWithConfig(cacheFile, config)
+	d.RegisterSource(source)
+
+	if _, err := d.DiscoverAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	d.IgnoreCache = true
+	if _, err := d.DiscoverAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if source.calls != 2 {
+		t.Fatalf("source calls = %d, want 2 after forced refresh", source.calls)
+	}
+
+	d.IgnoreCache = false
+	if _, err := d.DiscoverAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if source.calls != 2 {
+		t.Fatalf("refreshed cache was not reused; source calls = %d", source.calls)
+	}
 }
 
 func (d *mockSource) Name() string {
@@ -21,12 +121,82 @@ func (d *mockSource) Enabled(config *Config) bool {
 	return d.enabled && config.Enabled
 }
 
-func (d *mockSource) Discover() ([]JDK, error) {
-	return d.jdks, nil
+func (d *mockSource) Discover(context.Context) ([]JDK, error) {
+	d.calls++
+	return d.jdks, d.err
+}
+
+func TestManagerDiscoverAllWarnsAndContinuesAfterSourceFailure(t *testing.T) {
+	cacheFile := filepath.Join(t.TempDir(), "cache.json")
+	failure := errors.New("source unavailable")
+	manager := NewManager(cacheFile, time.Hour)
+	manager.RegisterSource(&mockSource{
+		name: "broken",
+		jdks: []JDK{{Path: "/partial-jdk", Version: "17"}},
+		err:  failure,
+	})
+	manager.RegisterSource(&mockSource{
+		name: "healthy",
+		jdks: []JDK{{Path: "/healthy-jdk", Version: "21"}},
+	})
+
+	var warnings []error
+	manager.Warn = func(err error) { warnings = append(warnings, err) }
+
+	jdks, err := manager.DiscoverAll(context.Background())
+	if err != nil {
+		t.Fatalf("DiscoverAll() error = %v, want nil", err)
+	}
+	if len(jdks) != 2 {
+		t.Fatalf("DiscoverAll() returned %d JDKs, want partial and healthy results", len(jdks))
+	}
+	if len(warnings) != 1 {
+		t.Fatalf("warnings = %d, want 1", len(warnings))
+	}
+	if !errors.Is(warnings[0], failure) {
+		t.Fatalf("warning = %v, want wrapped source error", warnings[0])
+	}
+	var warning *DiscoveryWarning
+	if !errors.As(warnings[0], &warning) {
+		t.Fatalf("warning = %T, want DiscoveryWarning", warnings[0])
+	}
+	if warning.Source != "broken" {
+		t.Fatalf("warning source = %q, want %q", warning.Source, "broken")
+	}
+}
+
+type blockingSource struct {
+	started chan struct{}
+}
+
+func (s blockingSource) Name() string { return "blocking" }
+
+func (s blockingSource) Discover(ctx context.Context) ([]JDK, error) {
+	close(s.started)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestManagerDiscoverAllPropagatesCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	source := blockingSource{started: make(chan struct{})}
+	d := NewManager(filepath.Join(t.TempDir(), "cache.json"), time.Hour)
+	d.RegisterSource(source)
+	done := make(chan error, 1)
+	go func() {
+		_, err := d.DiscoverAll(ctx)
+		done <- err
+	}()
+
+	<-source.started
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
 }
 
 func TestNewManager(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "javm-test")
+	tempDir, err := os.MkdirTemp("", "javms-test")
 	if err != nil {
 		t.Fatalf("Failed to create temp directory: %v", err)
 	}
@@ -55,7 +225,7 @@ func TestNewManager(t *testing.T) {
 }
 
 func TestNewManagerWithConfig(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "javm-test")
+	tempDir, err := os.MkdirTemp("", "javms-test")
 	if err != nil {
 		t.Fatalf("Failed to create temp directory: %v", err)
 	}
@@ -108,13 +278,7 @@ func TestManager_RegisterSource(t *testing.T) {
 }
 
 func TestManager_DiscoverAll(t *testing.T) {
-	tempDir, err := os.MkdirTemp("", "javm-test")
-	if err != nil {
-		t.Fatalf("Failed to create temp directory: %v", err)
-	}
-	defer os.RemoveAll(tempDir)
-
-	cacheFile := filepath.Join(tempDir, "cache.json")
+	cacheFile := filepath.Join(t.TempDir(), "cache.json")
 
 	d := &Manager{
 		CacheFile: cacheFile,
@@ -168,7 +332,7 @@ func TestManager_DiscoverAll(t *testing.T) {
 		jdks:    []JDK{},
 	})
 
-	jdks, err := d.DiscoverAll()
+	jdks, err := d.DiscoverAll(context.Background())
 	if err != nil {
 		t.Error("DiscoverAll should not return error")
 	}
@@ -176,44 +340,15 @@ func TestManager_DiscoverAll(t *testing.T) {
 		t.Error("Should find 2 unique JDKs")
 	}
 
-	jdk1Found := false
-	jdk2Found := false
+	byPath := make(map[string]JDK, len(jdks))
 	for _, jdk := range jdks {
-		if jdk.Path == "/path/to/jdk1" {
-			if jdk.Version != "17.0.2" {
-				t.Error("Version should match")
-			}
-			if jdk.Vendor != "Oracle" {
-				t.Error("Vendor should match")
-			}
-			if jdk.Architecture != "x64" {
-				t.Error("Architecture should match")
-			}
-			if jdk.Source != "Mock1" {
-				t.Error("Source should match")
-			}
-			jdk1Found = true
-		} else if jdk.Path == "/path/to/jdk2" {
-			if jdk.Version != "11.0.14" {
-				t.Error("Version should match")
-			}
-			if jdk.Vendor != "OpenJDK" {
-				t.Error("Vendor should match")
-			}
-			if jdk.Architecture != "x64" {
-				t.Error("Architecture should match")
-			}
-			if jdk.Source != "Mock2" {
-				t.Error("Source should match")
-			}
-			jdk2Found = true
+		byPath[jdk.Path] = jdk
+	}
+	// jdk3 shares jdk1's path; the first registered source wins.
+	for _, want := range []JDK{jdk1, jdk2} {
+		if got, ok := byPath[want.Path]; !ok || got != want {
+			t.Errorf("JDK at %s = %+v, want %+v", want.Path, got, want)
 		}
-	}
-	if !jdk1Found {
-		t.Error("Should find JDK 1")
-	}
-	if !jdk2Found {
-		t.Error("Should find JDK 2")
 	}
 
 	cache := &Cache{
@@ -225,7 +360,7 @@ func TestManager_DiscoverAll(t *testing.T) {
 		t.Error("SaveCache should not return error")
 	}
 
-	jdksFromCache, err := d.DiscoverAll()
+	jdksFromCache, err := d.DiscoverAll(context.Background())
 	if err != nil {
 		t.Error("DiscoverAll should not return error")
 	}
@@ -235,7 +370,7 @@ func TestManager_DiscoverAll(t *testing.T) {
 
 	// Test with disabled source
 	d.Config.Enabled = false
-	jdks, err = d.DiscoverAll()
+	jdks, err = d.DiscoverAll(context.Background())
 	if err != nil {
 		t.Error("DiscoverAll should not return error")
 	}

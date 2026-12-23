@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="felipebz/javm"
+REPO="Git-North/javms"
 MODE="${1:-latest}"
+VERIFY_ATTESTATION="${JAVMS_VERIFY_ATTESTATION:-0}"
+
+case "$VERIFY_ATTESTATION" in
+  0|1) ;;
+  *)
+    echo "JAVMS_VERIFY_ATTESTATION must be 0 or 1." >&2
+    exit 1
+    ;;
+esac
 
 OS="$(uname | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
@@ -13,19 +22,19 @@ case "$ARCH" in
   *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
 esac
 
-FILENAME="javm-${OS}-${ARCH}.tar.gz"
+FILENAME="javms-${OS}-${ARCH}.tar.gz"
 
 if [[ "$OS" == "linux" || "$OS" == "darwin" ]]; then
   INSTALL_DIR="$HOME/.local/bin"
   XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-  DOC_DIR="$XDG_DATA_HOME/doc/javm"
+  DOC_DIR="$XDG_DATA_HOME/doc/javms"
 else
   echo "Unsupported OS: $OS" >&2
   exit 1
 fi
 mkdir -p "$INSTALL_DIR"
 
-SAFE_TMP="${XDG_CACHE_HOME:-$HOME/.cache}/javm-tmp"
+SAFE_TMP="${XDG_CACHE_HOME:-$HOME/.cache}/javms-tmp"
 mkdir -p "$SAFE_TMP"
 TMPROOT="$(mktemp -d "$SAFE_TMP/install-XXXXXX")"
 DOWNLOAD_DIR="$TMPROOT/download"
@@ -40,7 +49,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Installing javm [$MODE] for $OS/$ARCH → $INSTALL_DIR"
+echo "Installing javms [$MODE] for $OS/$ARCH → $INSTALL_DIR"
 
 download_nightly() {
   if ! command -v gh >/dev/null 2>&1; then
@@ -48,12 +57,21 @@ download_nightly() {
     exit 1
   fi
 
-  echo "Downloading latest nightly artifact..."
-  if ! gh run download \
+  local run_id run_filter
+  run_filter="[.workflow_runs[] | select(.head_branch == \"main\" and .head_repository.full_name == \"$REPO\" and (.event == \"push\" or .event == \"schedule\" or .event == \"workflow_dispatch\") and .conclusion == \"success\")] | .[0].id // empty"
+  if ! run_id="$(gh api "repos/$REPO/actions/workflows/javms-ci.yml/runs?branch=main&status=success&per_page=30" \
+        --jq "$run_filter")" || [[ -z "$run_id" ]]; then
+    echo "No successful javms CI run on main found for nightly install." >&2
+    exit 1
+  fi
+  echo "Using javms CI run $run_id from main."
+
+  echo "Downloading nightly artifact..."
+  if ! gh run download "$run_id" \
         --repo "$REPO" \
-        --name "javm-${OS}-${ARCH}" \
+        --name "javms-${OS}-${ARCH}" \
         --dir "$DOWNLOAD_DIR" >/dev/null 2>&1; then
-    echo "Failed to download nightly artifact javm-${OS}-${ARCH}" >&2
+    echo "Failed to download nightly artifact javms-${OS}-${ARCH}" >&2
     exit 1
   fi
 
@@ -63,8 +81,19 @@ download_nightly() {
     exit 1
   fi
 
+  CHECKSUM_PATH=""
+  for checksum_path in "$DOWNLOAD_DIR"/javms_*_checksums.txt; do
+    if [[ -f "$checksum_path" ]]; then
+      CHECKSUM_PATH="$checksum_path"
+      break
+    fi
+  done
+  if [[ -z "$CHECKSUM_PATH" ]]; then
+    echo "Nightly checksum file not found in downloaded artifact." >&2
+    exit 1
+  fi
+
   RELEASE_TAG="nightly"
-  CHECKSUM_PATH="" # nightly ainda não obriga checksum
 }
 
 get_latest_tag() {
@@ -78,7 +107,7 @@ download_release() {
   local version_no_v="${tag#v}"
 
   local tar_url="https://github.com/$REPO/releases/download/$tag/$FILENAME"
-  local checksum_filename="javm_${version_no_v}_checksums.txt"
+  local checksum_filename="javms_${version_no_v}_checksums.txt"
   local checksum_url="https://github.com/$REPO/releases/download/$tag/$checksum_filename"
 
   echo "Downloading $FILENAME from release $tag..."
@@ -145,25 +174,27 @@ extract_to_temp() {
 }
 
 verify_attestation() {
-  if ! command -v gh >/dev/null 2>&1; then
-    echo "Skipping attestation verification (GitHub CLI not found)."
+  local artifact="$1"
+
+  if [[ "$VERIFY_ATTESTATION" != "1" ]]; then
+    echo "Provenance verification skipped. Set JAVMS_VERIFY_ATTESTATION=1 to verify with GitHub CLI."
     return
   fi
 
-  local exe_path
-  if [[ -f "$EXTRACT_DIR/javm" ]]; then
-    exe_path="$EXTRACT_DIR/javm"
-  else
-    exe_path="$(find "$EXTRACT_DIR" -type f -name javm | head -n1 || true)"
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "GitHub CLI (gh) is required when JAVMS_VERIFY_ATTESTATION=1." >&2
+    exit 1
   fi
 
-  if [[ -z "$exe_path" || ! -f "$exe_path" ]]; then
-    echo "javm binary not found after extract; cannot verify attestation. Archive layout may have changed." >&2
+  if [[ ! -f "$artifact" ]]; then
+    echo "Artifact not found; cannot verify attestation: $artifact" >&2
     exit 1
   fi
 
   echo "Verifying attestation and provenance..."
-  if ! gh attestation verify --repo $REPO "$exe_path" >/dev/null; then
+  if ! gh attestation verify \
+        --repo "$REPO" \
+        "$artifact" >/dev/null; then
     echo "Attestation verification failed." >&2
     exit 1
   fi
@@ -171,23 +202,27 @@ verify_attestation() {
   echo "Attestation OK."
 }
 
+# `javms switch` needs javms-link next to javms, so both come from the same archive. Why look for
+# both first: a partial install would leave switch broken, or next to an older helper. Why copy then
+# rename: overwriting a binary in place gets it killed on macOS. [Claude, 2026-11-30]
 install_to_final() {
-  echo "Installing binary to $INSTALL_DIR ..."
+  echo "Installing binaries to $INSTALL_DIR ..."
 
-  local binary_src
-  binary_src="$(find "$EXTRACT_DIR" -type f -name javm | head -n1 || true)"
+  local name source
+  for name in javms javms-link; do
+    source="$(find "$EXTRACT_DIR" -type f -name "$name" | head -n1 || true)"
+    if [[ -z "$source" ]]; then
+      echo "Error: Binary '$name' not found in extracted files. Nothing was installed." >&2
+      exit 1
+    fi
+  done
 
-  if [[ -z "$binary_src" ]]; then
-     echo "Error: Binary 'javm' not found in extracted files." >&2
-     exit 1
-  fi
-
-  if command -v install >/dev/null; then
-    install -m 755 "$binary_src" "$INSTALL_DIR/javm"
-  else
-    cp "$binary_src" "$INSTALL_DIR/javm"
-    chmod +x "$INSTALL_DIR/javm"
-  fi
+  for name in javms javms-link; do
+    source="$(find "$EXTRACT_DIR" -type f -name "$name" | head -n1)"
+    cp "$source" "$INSTALL_DIR/.$name.new"
+    chmod 755 "$INSTALL_DIR/.$name.new"
+    mv -f "$INSTALL_DIR/.$name.new" "$INSTALL_DIR/$name"
+  done
 
   mkdir -p "$DOC_DIR"
 
@@ -200,6 +235,8 @@ install_to_final() {
 case "$MODE" in
   nightly)
     download_nightly
+    verify_checksum "$TARBALL_PATH" "$CHECKSUM_PATH" "$FILENAME"
+    verify_attestation "$TARBALL_PATH"
     extract_to_temp
     ;;
   latest)
@@ -210,15 +247,15 @@ case "$MODE" in
     fi
     download_release "$TAG"
     verify_checksum "$TARBALL_PATH" "$CHECKSUM_PATH" "$FILENAME"
+    verify_attestation "$TARBALL_PATH"
     extract_to_temp
-    verify_attestation
     ;;
   v*|[0-9]*)
     TAG="$MODE"
     download_release "$TAG"
     verify_checksum "$TARBALL_PATH" "$CHECKSUM_PATH" "$FILENAME"
+    verify_attestation "$TARBALL_PATH"
     extract_to_temp
-    verify_attestation
     ;;
   *)
     echo "Usage: $0 [nightly|latest|<version>]" >&2
@@ -228,7 +265,7 @@ esac
 
 install_to_final
 
-if ! command -v javm >/dev/null 2>&1; then
+if ! command -v javms >/dev/null 2>&1; then
   echo ""
   echo "⚠ $INSTALL_DIR is not in your PATH."
   echo "   Add this line to your shell config (e.g. ~/.bashrc, ~/.zshrc, ~/.config/fish/config.fish):"
@@ -236,4 +273,4 @@ if ! command -v javm >/dev/null 2>&1; then
   echo ""
 fi
 
-echo "✅ javm installed successfully."
+echo "✅ javms installed successfully."

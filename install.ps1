@@ -4,7 +4,12 @@ param (
 
 $ErrorActionPreference = 'Stop'
 
-$repo = "felipebz/javm"
+$verifyAttestation = if ($env:JAVMS_VERIFY_ATTESTATION) { $env:JAVMS_VERIFY_ATTESTATION } else { "0" }
+if ($verifyAttestation -notin @("0", "1")) {
+    Write-Error "JAVMS_VERIFY_ATTESTATION must be 0 or 1."
+}
+
+$repo = "Git-North/javms"
 $os = "windows"
 $arch = (Get-CimInstance Win32_Processor).Architecture
 switch ($arch) {
@@ -14,10 +19,10 @@ switch ($arch) {
     default { Write-Error "Unsupported architecture: $arch" }
 }
 
-$filename = "javm-$os-$arch.zip"
-$installDir = Join-Path $env:LOCALAPPDATA "Programs/javm"
+$filename = "javms-$os-$arch.zip"
+$installDir = Join-Path $env:LOCALAPPDATA "Programs/javms"
 
-$tempRoot = Join-Path $env:TEMP ("javm-install-" + [System.Guid]::NewGuid().ToString("N"))
+$tempRoot = Join-Path $env:TEMP ("javms-install-" + [System.Guid]::NewGuid().ToString("N"))
 $tempDownloadDir = Join-Path $tempRoot "download"
 $tempExtractDir = Join-Path $tempRoot "extract"
 
@@ -27,7 +32,7 @@ New-Item -ItemType Directory -Path $installDir -Force | Out-Null
 
 $tempFile = Join-Path $tempDownloadDir $filename
 
-Write-Host "Installing javm [$Mode] for $os/$arch → $installDir"
+Write-Host "Installing javms [$Mode] for $os/$arch → $installDir"
 
 function Download-Nightly {
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
@@ -35,10 +40,29 @@ function Download-Nightly {
         exit 1
     }
 
+    $run = $null
+    $runsJson = gh api "repos/$repo/actions/workflows/javms-ci.yml/runs?branch=main&status=success&per_page=30"
+    if ($LASTEXITCODE -eq 0) {
+        $run = ($runsJson | Out-String | ConvertFrom-Json).workflow_runs |
+            Where-Object {
+                $_.head_branch -eq "main" -and
+                $_.head_repository.full_name -eq $repo -and
+                $_.event -in @("push", "schedule", "workflow_dispatch") -and
+                $_.conclusion -eq "success"
+            } |
+            Select-Object -First 1
+    }
+    if (-not $run) {
+        Write-Error "No successful javms CI run on main found for nightly install."
+        exit 1
+    }
+    $runId = $run.id
+    Write-Host "Using javms CI run $runId from main."
+
     Write-Host "Downloading nightly artifact..."
-    gh run download --repo $repo --name "javm-$os-$arch" --dir $tempDownloadDir | Out-Null
+    gh run download $runId --repo $repo --name "javms-$os-$arch" --dir $tempDownloadDir | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Failed to download nightly artifact javm-$os-$arch"
+        Write-Error "Failed to download nightly artifact javms-$os-$arch"
         exit 1
     }
 
@@ -47,10 +71,17 @@ function Download-Nightly {
         exit 1
     }
 
+    $checksumPath = Get-ChildItem -Path $tempDownloadDir -File -Filter "javms_*_checksums.txt" |
+        Select-Object -First 1 -ExpandProperty FullName
+    if (-not $checksumPath) {
+        Write-Error "Nightly checksum file not found in downloaded artifact."
+        exit 1
+    }
+
     return @{
         Tag          = "nightly"
         ZipPath      = $tempFile
-        ChecksumPath = $null
+        ChecksumPath = $checksumPath
     }
 }
 
@@ -67,8 +98,8 @@ function Download-Release([string]$tagName) {
     Write-Host "Downloading $filename from release $tagName..."
     Invoke-WebRequest -Uri $releaseZipUrl -OutFile $tempFile -UseBasicParsing
 
-    $checksumPath = Join-Path $tempDownloadDir "javm_$($versionNoV)_checksums.txt"
-    $checksumUrl  = "https://github.com/$repo/releases/download/$tagName/javm_$($versionNoV)_checksums.txt"
+    $checksumPath = Join-Path $tempDownloadDir "javms_$($versionNoV)_checksums.txt"
+    $checksumUrl  = "https://github.com/$repo/releases/download/$tagName/javms_$($versionNoV)_checksums.txt"
 
     Write-Host "Downloading checksum file..."
     Invoke-WebRequest -Uri $checksumUrl -OutFile $checksumPath -UseBasicParsing
@@ -116,24 +147,22 @@ function Extract-ToTemp {
     Expand-Archive -Path $tempFile -DestinationPath $tempExtractDir -Force
 }
 
-function Verify-Attestation {
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-        Write-Warning "Skipping attestation verification (GitHub CLI not found)."
+function Verify-Attestation([string]$ArtifactPath) {
+    if ($verifyAttestation -ne "1") {
+        Write-Host "Provenance verification skipped. Set JAVMS_VERIFY_ATTESTATION=1 to verify with GitHub CLI."
         return
     }
 
-    $exePath = Join-Path $tempExtractDir "javm.exe"
-    if (-not (Test-Path $exePath)) {
-        $exePath = Get-ChildItem -Path $tempExtractDir -Recurse -Filter "javm.exe" | Select-Object -First 1 | ForEach-Object { $_.FullName }
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+        Write-Error "GitHub CLI (gh) is required when JAVMS_VERIFY_ATTESTATION=1."
     }
 
-    if (-not $exePath) {
-        Write-Error "javm.exe not found after extract; cannot verify attestation. Archive layout may have changed."
-        exit 1
+    if (-not (Test-Path -LiteralPath $ArtifactPath -PathType Leaf)) {
+        Write-Error "Artifact not found; cannot verify attestation: $ArtifactPath"
     }
 
     Write-Host "Verifying attestation and provenance..."
-    gh attestation verify --repo $repo "$exePath" | Out-Host
+    gh attestation verify --repo $repo $ArtifactPath | Out-Host
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Attestation verification failed."
         exit 1
@@ -142,7 +171,14 @@ function Verify-Attestation {
     Write-Host "Attestation OK."
 }
 
+# `javms switch` needs javms-link.exe next to javms.exe. Why check first: a partial install would leave
+# switch broken, or next to an older helper. [Claude, 2026-11-30]
 function Install-To-Final {
+    foreach ($binary in @("javms.exe", "javms-link.exe")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $tempExtractDir $binary) -PathType Leaf)) {
+            Write-Error "Binary '$binary' not found in extracted files. Nothing was installed."
+        }
+    }
     Write-Host "Installing to $installDir ..."
     Copy-Item -Path (Join-Path $tempExtractDir '*') -Destination $installDir -Recurse -Force
 }
@@ -152,6 +188,8 @@ $result = $null
 switch ($Mode) {
     "nightly" {
         $result = Download-Nightly
+        Verify-Checksum -ZipPath $result.ZipPath -ChecksumPath $result.ChecksumPath -ExpectedFileName $filename
+        Verify-Attestation -ArtifactPath $result.ZipPath
         Extract-ToTemp
     }
 
@@ -164,8 +202,8 @@ switch ($Mode) {
 
         $result = Download-Release $tag
         Verify-Checksum -ZipPath $result.ZipPath -ChecksumPath $result.ChecksumPath -ExpectedFileName $filename
+        Verify-Attestation -ArtifactPath $result.ZipPath
         Extract-ToTemp
-        Verify-Attestation
     }
 
     default {
@@ -173,8 +211,8 @@ switch ($Mode) {
             $tag = $Mode
             $result = Download-Release $tag
             Verify-Checksum -ZipPath $result.ZipPath -ChecksumPath $result.ChecksumPath -ExpectedFileName $filename
+            Verify-Attestation -ArtifactPath $result.ZipPath
             Extract-ToTemp
-            Verify-Attestation
         } else {
             Write-Error "Usage: install.ps1 [nightly|latest|<version>]"
             exit 1
@@ -193,4 +231,4 @@ if (-not ($envPath.Split(";") -contains $installDir)) {
     $env:Path += ";$installDir"
 }
 
-Write-Host "✅ javm installed successfully."
+Write-Host "✅ javms installed successfully."
